@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic';
 import { getDb } from '@/db/connection';
 import { buildOverview } from '@/lib/projects';
+import { listGoals } from '@/lib/goals';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -35,7 +36,32 @@ export async function GET(request) {
       todos = todoRows.filter(t => t.project_id == null || shown.has(t.project_id) || !all.has(t.project_id));
     }
 
-    return json({ ...buildOverview(projectRows, todos), generated_at: new Date().toISOString() });
+    const overview = buildOverview(projectRows, todos);
+    const goals = listGoals(db);
+    const goalsByProject = new Map();
+    for (const g of goals) {
+      for (const pid of g.linked_project_ids || []) {
+        if (!goalsByProject.has(pid)) goalsByProject.set(pid, []);
+        goalsByProject.get(pid).push({
+          id: g.id,
+          title: g.title,
+          horizon: g.horizon,
+          status: g.status,
+          progress: g.progress,
+        });
+      }
+    }
+    const projectsWithGoals = overview.projects.map(p => ({
+      ...p,
+      linked_goals: goalsByProject.get(p.id) || [],
+    }));
+
+    return json({
+      ...overview,
+      projects: projectsWithGoals,
+      goals,
+      generated_at: new Date().toISOString(),
+    });
   } catch (e) {
     return json({ error: String(e.message || e) }, 500);
   }

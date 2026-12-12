@@ -3,15 +3,17 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  RefreshCw, Search, MessageSquare, Code2, Play, Bot, Download, MapPin, Globe, Activity, BookMarked, Server, FolderOpen, Terminal,
+  RefreshCw, Search, MessageSquare, Code2, Play, Bot, Download, MapPin, Globe, Activity, BookMarked, Server, FolderOpen, Terminal, Target,
 } from 'lucide-react';
 import { LoadingState, ErrorState } from '@/components/States';
 import { useOps, CronHealth, KanbanTile, Gpu2Switch } from '@/components/OpsPanels';
 import { PhIcon } from '@/components/PhosphorIcons';
+import { AskButton } from '@/components/AskButton';
 import { api, TodoCheck, PRIORITY_LABEL, PRIORITY_BADGE } from '@/components/TodoBits';
 import { useSiteConfig } from '@/components/SiteConfigProvider';
 import { todayBerlin, addDays, groupEventsByDay, formatEventTime } from '@/lib/calendar';
 import { dueInfo } from '@/lib/projects';
+import { HORIZON_LABEL } from '@/lib/goals';
 
 const QUICK_ICONS = {
   message: MessageSquare,
@@ -42,6 +44,7 @@ export default function Home() {
   const [data, setData] = useState(null);
   const [status, setStatus] = useState([]);
   const [todos, setTodos] = useState([]);
+  const [goals, setGoals] = useState([]);
   const [busyTodo, setBusyTodo] = useState(() => new Set());
   const [cal, setCal] = useState(null);
   const [calError, setCalError] = useState(null);
@@ -66,7 +69,7 @@ export default function Home() {
   const load = async () => {
     setError(null);
     try {
-      const [o, t, s, c, l, lb] = await Promise.all([
+      const [o, t, s, c, l, lb, g] = await Promise.all([
         fetch('/api/overview', { cache: 'no-store' }).then(r => r.json()),
         fetch('/api/todos?status=pending', { cache: 'no-store' }).then(r => r.json()),
         fetch('/api/server-status', { cache: 'no-store' }).then(r => r.json()).catch(() => []),
@@ -79,9 +82,13 @@ export default function Home() {
         fetch('/api/lab', { cache: 'no-store' })
           .then(async r => ({ ok: r.ok, d: await r.json() }))
           .catch(e => ({ ok: false, d: { error: e.message } })),
+        fetch('/api/goals?status=active', { cache: 'no-store' })
+          .then(r => (r.ok ? r.json() : []))
+          .catch(() => []),
       ]);
       setData(o);
       setTodos(Array.isArray(t) ? t.slice(0, 6) : []);
+      setGoals(Array.isArray(g) ? g.slice(0, 4) : []);
       setStatus(Array.isArray(s) ? s : []);
       if (c.ok && !c.d.error) { setCal(c.d); setCalError(null); } else { setCalError(c.d?.error || 'nicht erreichbar'); }
       if (l.ok && !l.d.error) { setPubStatus(l.d); setPubError(null); } else { setPubError(l.d?.error || 'nicht erreichbar'); }
@@ -245,6 +252,18 @@ export default function Home() {
                       )}
                     </div>
                     <span className="lx-num text-[13px] text-[var(--txt2)] shrink-0">{formatEventTime(ev)}</span>
+                    <AskButton
+                      compact
+                      context={{
+                        type: 'event',
+                        id: String(ev.uid || `${ev.start || ''}-${ev.title || 'event'}`).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 64),
+                        title: ev.title || '(ohne Titel)',
+                        when: `${dayLabel}, ${formatEventTime(ev)}`,
+                        location: ev.location || '',
+                        description: ev.description || '',
+                        project: calMap.get(ev.cal)?.name || ev.cal || '',
+                      }}
+                    />
                   </li>
                 ))}
               </ul>
@@ -286,6 +305,19 @@ export default function Home() {
                       <span className={`lx-tag shrink-0 ${PRIORITY_BADGE[t.priority] || ''}`}>
                         {PRIORITY_LABEL[t.priority] || t.priority}
                       </span>
+                      <AskButton
+                        compact
+                        className="ml-1"
+                        context={{
+                          type: 'todo',
+                          id: t.id,
+                          title: t.title,
+                          description: t.description || '',
+                          priority: PRIORITY_LABEL[t.priority] || t.priority,
+                          status: t.status,
+                          due: t.due_date || '',
+                        }}
+                      />
                     </li>
                   );
                 })}
@@ -293,6 +325,43 @@ export default function Home() {
             )}
           </div>
         </div>
+      </section>
+
+      {/* Kompakte Ziele-Zeile */}
+      <section className="lx-sec" aria-label="Aktive Ziele">
+        <div className="lx-sec-head !mb-3">
+          <h2 className="lx-sec-title text-[18px]">
+            <Target size={17} strokeWidth={1.6} className="text-[var(--acc)] self-center" aria-hidden="true" />
+            <span>Ziele</span>
+            <span className="lx-num text-[13px] text-[var(--dim)] font-normal">{goals.length} aktiv</span>
+          </h2>
+          <Link href="/goals" className="lx-link">
+            <span>Alle Ziele</span>
+            <PhIcon name="arrow-right" size={14} />
+          </Link>
+        </div>
+        {goals.length === 0 ? (
+          <Link href="/goals" className="lx-block flex items-center justify-between gap-2 text-[14px] text-[var(--dim)] hover:text-[var(--txt)]">
+            <span>Noch keine aktiven Ziele angelegt.</span>
+            <span className="text-[var(--acc)] text-[13px] font-medium shrink-0">Ziel anlegen →</span>
+          </Link>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {goals.map(g => (
+              <Link key={g.id} href="/goals" className="lx-block block" data-st="up">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <span className="lx-tag acc">{HORIZON_LABEL[g.horizon] || g.horizon}</span>
+                  <span className="lx-num text-[12px] text-[var(--txt2)]">{g.progress}%</span>
+                </div>
+                <div className="text-[15px] font-semibold text-[var(--txt)] truncate">{g.title}</div>
+                {g.why && <div className="lx-meta text-[12px] truncate mt-0.5">{g.why}</div>}
+                <div className="lx-bar mt-2.5" role="progressbar" aria-valuenow={g.progress} aria-valuemin={0} aria-valuemax={100}>
+                  <i style={{ width: `${g.progress}%` }} />
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Kennzahlen ohne Kästen */}

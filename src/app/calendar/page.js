@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, MapPin, RefreshCw } from 'lucide-react';
 import { LoadingState, EmptyState, ErrorState } from '@/components/States';
 import { PhIcon } from '@/components/PhosphorIcons';
+import { AskButton } from '@/components/AskButton';
 import { useSiteConfig } from '@/components/SiteConfigProvider';
 import {
   todayBerlin, addDays, groupEventsByDay, formatEventTime, formatDayHeading,
@@ -15,6 +16,7 @@ function EventRow({ ev, calMap, compact = false }) {
   const cal = calMap.get(ev.cal);
   const color = cal?.color || 'var(--acc)';
   const timeText = formatEventTime(ev);
+  const eventId = String(ev.uid || `${ev.start || ''}-${ev.title || 'event'}`).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 64);
 
   return (
     <li className={`flex items-start gap-3 ${compact ? 'py-2' : 'py-3'}`}>
@@ -29,9 +31,23 @@ function EventRow({ ev, calMap, compact = false }) {
           <span className={`${compact ? 'text-[13px]' : 'text-[15px]'} text-[var(--txt)] font-medium break-words`}>
             {ev.title || '(ohne Titel)'}
           </span>
-          <span className={`shrink-0 ${ev.allDay ? 'lx-tag acc' : 'lx-num text-[13px] text-[var(--txt2)]'}`}>
-            {timeText}
-          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className={`shrink-0 ${ev.allDay ? 'lx-tag acc' : 'lx-num text-[13px] text-[var(--txt2)]'}`}>
+              {timeText}
+            </span>
+            <AskButton
+              compact
+              context={{
+                type: 'event',
+                id: eventId,
+                title: ev.title || '(ohne Titel)',
+                when: `${ev.start || ''} (${timeText})`,
+                location: ev.location || '',
+                description: ev.description || '',
+                project: cal?.name || ev.cal || '',
+              }}
+            />
+          </div>
         </div>
         {(ev.location || (!compact && cal?.name)) && (
           <div className="lx-meta flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">

@@ -1,13 +1,16 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronRight, ChevronDown, Pencil, Trash2, ExternalLink, Inbox, PanelTop } from 'lucide-react';
+import Link from 'next/link';
+import { ChevronRight, ChevronDown, Pencil, Trash2, ExternalLink, Inbox, PanelTop, Target } from 'lucide-react';
 import { LoadingState, EmptyState, ErrorState } from '@/components/States';
 import { SearchBar } from '@/components/SearchBar';
 import { PhIcon } from '@/components/PhosphorIcons';
+import { AskButton } from '@/components/AskButton';
 import {
   api, TodoCheck, PRIORITIES, PRIORITY_LABEL, PRIORITY_BADGE, TODO_STATUSES, TODO_STATUS_LABEL,
 } from '@/components/TodoBits';
 import { compareProjects, compareTodos, projectStats, isOpen, dueInfo } from '@/lib/projects';
+import { HORIZON_LABEL } from '@/lib/goals';
 
 const statusTag = { active: 'acc2', paused: 'warn', completed: 'acc', archived: '' };
 const statusLabels = { active: 'Aktiv', paused: 'Pausiert', completed: 'Fertig', archived: 'Archiviert' };
@@ -26,6 +29,17 @@ function TodoRow({ todo, projects, busy, onToggle, onPatch, onDelete }) {
   const [confirm, setConfirm] = useState(false);
   const due = dueInfo(todo);
   const done = todo.status === 'done';
+  const projectName = projects.find(p => p.id === todo.project_id)?.name || 'Ohne Projekt';
+  const askCtx = {
+    type: 'todo',
+    id: todo.id,
+    title: todo.title,
+    description: todo.description || '',
+    project: projectName,
+    priority: PRIORITY_LABEL[todo.priority] || todo.priority,
+    status: TODO_STATUS_LABEL[todo.status] || todo.status,
+    due: todo.due_date || '',
+  };
 
   return (
     <li className="pj-todo" data-prio={todo.priority} data-done={done} data-todo-id={todo.id}>
@@ -45,6 +59,7 @@ function TodoRow({ todo, projects, busy, onToggle, onPatch, onDelete }) {
             )}
           </div>
         </button>
+        <AskButton compact context={askCtx} className="mr-1" />
         <span className="text-[var(--dim)] shrink-0 pr-2" aria-hidden="true">
           {open ? <ChevronDown size={16} strokeWidth={1.6} /> : <ChevronRight size={16} strokeWidth={1.6} />}
         </span>
@@ -171,10 +186,11 @@ function AddTodo({ projectId, onCreate }) {
 }
 
 /* ---------- Projekt anlegen / bearbeiten ---------- */
-function ProjectForm({ project, categories, hasTodos, onSave, onDelete, onCancel }) {
+function ProjectForm({ project, categories, goals = [], hasTodos, onSave, onDelete, onCancel }) {
   const isNew = !project;
   const [form, setForm] = useState(() => ({
     ...emptyProject,
+    goal_ids: (project?.linked_goals || []).map(g => g.id),
     ...(project ? {
       name: project.name || '', description: project.description || '', category: project.category || 'general',
       status: project.status || 'active', progress: project.progress || 0, link: project.link || '', sort_order: project.sort_order || 0,
@@ -183,6 +199,15 @@ function ProjectForm({ project, categories, hasTodos, onSave, onDelete, onCancel
   const [saving, setSaving] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  const toggleGoal = (gid) => {
+    setForm(prev => ({
+      ...prev,
+      goal_ids: prev.goal_ids.includes(gid)
+        ? prev.goal_ids.filter(id => id !== gid)
+        : [...prev.goal_ids, gid],
+    }));
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -196,6 +221,7 @@ function ProjectForm({ project, categories, hasTodos, onSave, onDelete, onCancel
       progress: Math.max(0, Math.min(100, parseInt(form.progress, 10) || 0)),
       link: form.link.trim(),
       sort_order: parseInt(form.sort_order, 10) || 0,
+      goal_ids: form.goal_ids,
     });
     setSaving(false);
   };
@@ -240,6 +266,28 @@ function ProjectForm({ project, categories, hasTodos, onSave, onDelete, onCancel
           <span className="lx-label mb-1">Link / Ordner</span>
           <input className="lx-input" placeholder="https://… oder /pfad/zum/projekt" value={form.link} onChange={set('link')} aria-label="Link" />
         </label>
+        {goals.length > 0 && (
+          <div className="col-span-2 md:col-span-4">
+            <span className="lx-label mb-2">Zugeordnete Ziele</span>
+            <div className="flex flex-wrap gap-2">
+              {goals.map(g => {
+                const selected = form.goal_ids.includes(g.id);
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => toggleGoal(g.id)}
+                    className={`lx-chip ${selected ? 'on' : ''}`}
+                  >
+                    <Target size={13} strokeWidth={1.6} aria-hidden="true" />
+                    <span>{g.title}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
       <p className="lx-meta mt-3">
         {hasTodos
@@ -296,7 +344,7 @@ export default function ProjectsPage() {
     if (!silent) { setLoading(true); setError(null); }
     try {
       const d = await api('/api/projects/overview');
-      setData({ projects: d.projects || [], unassigned: d.unassigned || [] });
+      setData({ projects: d.projects || [], unassigned: d.unassigned || [], goals: d.goals || [] });
       if (!silent) setError(null);
     } catch (e) {
       if (silent) setActionError(`Aktualisieren fehlgeschlagen: ${e.message}`);
@@ -344,7 +392,7 @@ export default function ProjectsPage() {
         return { ...p, ...projectStats(p, todos), todos };
       }).sort(compareProjects);
       const unassigned = all.filter(t => t.project_id == null || !ids.has(t.project_id)).sort(compareTodos);
-      return { projects, unassigned };
+      return { ...prev, projects, unassigned };
     });
   }, []);
 
@@ -403,6 +451,7 @@ export default function ProjectsPage() {
 
   const projects = data?.projects || [];
   const unassigned = data?.unassigned || [];
+  const goals = data?.goals || [];
   const categories = useMemo(
     () => [...new Set([...Object.keys(categoryLabels), ...projects.map(p => p.category).filter(Boolean)])],
     [projects],
@@ -522,7 +571,7 @@ export default function ProjectsPage() {
       )}
 
       {editing === 'new' && (
-        <ProjectForm categories={categories} hasTodos={false} onSave={saveProject(null)} onCancel={() => setEditing(null)} />
+        <ProjectForm categories={categories} goals={goals} hasTodos={false} onSave={saveProject(null)} onCancel={() => setEditing(null)} />
       )}
 
       {view.groups.length === 0 && !view.showLoose ? (
@@ -540,7 +589,7 @@ export default function ProjectsPage() {
             return (
               <section key={p.id} className="lx-block !p-0" data-st={statusStrip[p.status]} data-project-id={p.id}>
                 {editing === p.id ? (
-                  <ProjectForm project={p} categories={categories} hasTodos={p.todo_count > 0}
+                  <ProjectForm project={p} categories={categories} goals={goals} hasTodos={p.todo_count > 0}
                     onSave={saveProject(p)} onDelete={deleteProject} onCancel={() => setEditing(null)} />
                 ) : (
                   <div className="flex items-start">
@@ -554,6 +603,12 @@ export default function ProjectsPage() {
                             <span className="pj-name">{p.name}</span>
                             <span className={`lx-tag ${statusTag[p.status] || ''}`}>{statusLabels[p.status] || p.status}</span>
                             <span className="lx-tag">{categoryLabels[p.category] || p.category}</span>
+                            {(p.linked_goals || []).map(g => (
+                              <span key={g.id} className="lx-tag acc" title={`Ziel (${HORIZON_LABEL[g.horizon] || g.horizon}): ${g.title}`}>
+                                <Target size={11} strokeWidth={1.6} aria-hidden="true" />
+                                <span>{g.title}</span>
+                              </span>
+                            ))}
                           </div>
                           {p.description && <p className="lx-meta mt-1.5 pj-clamp">{p.description}</p>}
                           <div className="flex items-center gap-3 mt-3">
@@ -571,9 +626,22 @@ export default function ProjectsPage() {
                         </div>
                       </div>
                     </button>
-                    <button type="button" className="pj-icon mt-2 mr-2" onClick={() => setEditing(p.id)} aria-label={`Projekt ${p.name} bearbeiten`}>
-                      <Pencil size={16} strokeWidth={1.6} aria-hidden="true" />
-                    </button>
+                    <div className="flex items-center gap-1 mt-2 mr-2 shrink-0">
+                      <AskButton
+                        compact
+                        context={{
+                          type: 'project',
+                          id: p.id,
+                          title: p.name,
+                          description: p.description || '',
+                          status: statusLabels[p.status] || p.status,
+                          notes: `${p.open_count} offen, ${p.done_count} erledigt (${pct}%)${p.link ? `, Link: ${p.link}` : ''}`,
+                        }}
+                      />
+                      <button type="button" className="pj-icon" onClick={() => setEditing(p.id)} aria-label={`Projekt ${p.name} bearbeiten`}>
+                        <Pencil size={16} strokeWidth={1.6} aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
                 )}
 

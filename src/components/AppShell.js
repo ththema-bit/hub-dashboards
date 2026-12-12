@@ -3,11 +3,13 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  Home, FolderOpen, Calendar, Mic, LayoutGrid, Bot, Server, Activity, BookOpen, BookMarked, Bell, MoreHorizontal, ExternalLink, BarChart3,
+  Home, FolderOpen, Calendar, Mic, LayoutGrid, Bot, Server, Activity, BookOpen, BookMarked, Bell, MoreHorizontal, ExternalLink, BarChart3, Target, Compass, Sparkles,
 } from 'lucide-react';
 import { PhIcon } from '@/components/PhosphorIcons';
 import { UsageTracker } from '@/components/UsageTracker';
 import { SiteConfigProvider, useSiteConfig } from '@/components/SiteConfigProvider';
+import { AssistantProvider, useAssistant } from '@/components/AssistantProvider';
+import { AssistantPanel } from '@/components/AssistantPanel';
 
 const SYSTEM_PATHS = ['/lab', '/usage', '/server', '/logs', '/reminders'];
 
@@ -15,8 +17,10 @@ function buildDesktopNav(site) {
   return [
     { href: '/', label: 'Heute', icon: Home, track: 'nav-home', match: p => p === '/' },
     { href: '/projects', label: 'Projekte', icon: FolderOpen, track: 'nav-projects', match: p => p.startsWith('/projects') },
+    { href: '/goals', label: 'Ziele', icon: Target, track: 'nav-goals', match: p => p.startsWith('/goals') },
     { href: '/calendar', label: 'Kalender', icon: Calendar, track: 'nav-calendar', match: p => p.startsWith('/calendar') },
     { href: '/heard', label: 'Mitschriften', icon: Mic, track: 'nav-heard', match: p => p.startsWith('/heard') },
+    { href: '/me', label: 'Ich', icon: Compass, track: 'nav-me', match: p => p.startsWith('/me') },
     { href: '/hub', label: 'Dienste', icon: LayoutGrid, track: 'nav-hub', match: p => p.startsWith('/hub') },
     { href: '/ai', label: 'KI', icon: Bot, track: 'nav-ai', match: p => p.startsWith('/ai') },
     { href: '/docs', label: site.nav?.docsLabel || 'Docs', icon: BookMarked, track: 'nav-docs', match: p => p.startsWith('/docs') },
@@ -32,7 +36,11 @@ const MOBILE_PRIMARY = [
 ];
 
 function buildMoreItems(site) {
+  const assistantName = site.assistant?.name || 'Assistant';
   return [
+    { href: '/assistant', label: assistantName, meta: 'Assistent im Vollbild', icon: Sparkles, track: 'nav-assistant' },
+    { href: '/goals', label: 'Ziele', meta: 'Woche, Monat, Jahr & Leben', icon: Target, track: 'nav-goals' },
+    { href: '/me', label: 'Ich', meta: 'Orte, Top-Apps, Domains & Sync', icon: Compass, track: 'nav-me' },
     { href: '/hub', label: 'Dienste', meta: site.nav?.hubMeta || 'Öffentliche & LAN-Dienste', icon: LayoutGrid, track: 'nav-hub' },
     { href: '/docs', label: site.nav?.docsLabel || 'Docs', meta: site.nav?.docsMeta || 'Lab-Doku & Bibliothek', icon: BookMarked, track: 'nav-docs' },
     { href: '/lab', label: 'Lab', meta: 'CPU, RAM, GPU, Netzwerk & Verlauf', icon: Activity, track: 'subnav-lab' },
@@ -47,6 +55,7 @@ function buildMoreItems(site) {
 function DesktopNav() {
   const pathname = usePathname() || '/';
   const site = useSiteConfig();
+  const { isOpen, togglePanel, assistantName, isFullscreenPage } = useAssistant();
   const navItems = buildDesktopNav(site);
   const brandName = site.site?.brandName || 'Cockpit';
   const brandBadge = site.site?.brandBadge || '';
@@ -55,13 +64,13 @@ function DesktopNav() {
 
   return (
     <header className="hidden md:block lx-topbar">
-      <div className="lx-topbar-inner">
-        <Link href="/" className="lx-brand" aria-label={`${brandName} Startseite`}>
+      <div className="lx-topbar-inner !max-w-[1360px] !gap-2 lg:!gap-3">
+        <Link href="/" className="lx-brand shrink-0 !mr-0 !text-[15px]" aria-label={`${brandName} Startseite`}>
           <span className="lx-brand-mark" aria-hidden="true" />
           <span>{brandName}</span>
           {brandBadge && <span className="lx-num text-[11px] text-[var(--dim)]">{brandBadge}</span>}
         </Link>
-        <nav className="lx-nav" aria-label="Hauptnavigation">
+        <nav className="lx-nav flex-1 min-w-0 overflow-x-auto !gap-0.5" aria-label="Hauptnavigation">
           {navItems.map(item => {
             const active = item.match(pathname);
             const Icon = item.icon;
@@ -71,28 +80,56 @@ function DesktopNav() {
                 href={item.href}
                 data-track={item.track}
                 aria-current={active ? 'page' : undefined}
-                className={active ? 'on' : ''}
+                className={`whitespace-nowrap shrink-0 !px-1.5 xl:!px-2.5 !gap-1.5 !text-[13px] ${active ? 'on' : ''}`}
               >
                 {active && item.href === '/'
-                  ? <PhIcon name="house-fill" size={16} />
-                  : <Icon size={16} strokeWidth={1.6} aria-hidden="true" />}
+                  ? <PhIcon name="house-fill" size={14} />
+                  : <Icon size={14} strokeWidth={1.6} aria-hidden="true" />}
                 <span>{item.label}</span>
               </Link>
             );
           })}
         </nav>
-        {externalHubUrl && (
-          <a
-            href={externalHubUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-track="nav-nuc-hub"
-            className="ml-auto self-center inline-flex items-center gap-1 text-[13px] text-[var(--dim)] hover:text-[var(--acc)] transition-colors"
-          >
-            <span>{externalHubLabel}</span>
-            <ExternalLink size={12} strokeWidth={1.6} aria-hidden="true" />
-          </a>
-        )}
+        <div className="flex items-center gap-2 shrink-0 self-center">
+          {externalHubUrl && (
+            <a
+              href={externalHubUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-track="nav-nuc-hub"
+              title={externalHubLabel}
+              className="hidden 2xl:inline-flex items-center gap-1 text-[13px] text-[var(--dim)] hover:text-[var(--acc)] transition-colors"
+            >
+              <span>{externalHubLabel}</span>
+              <ExternalLink size={12} strokeWidth={1.6} aria-hidden="true" />
+            </a>
+          )}
+          {isFullscreenPage ? (
+            <Link
+              href="/assistant"
+              aria-current="page"
+              className="lx-btn primary !min-h-[32px] !px-2.5 text-[13px]"
+            >
+              <Sparkles size={14} strokeWidth={1.8} aria-hidden="true" />
+              <span>{assistantName}</span>
+            </Link>
+          ) : (
+            <button
+              type="button"
+              data-track="assistant-toggle"
+              data-assistant-toggle="true"
+              onClick={togglePanel}
+              aria-expanded={isOpen}
+              aria-label={`${assistantName} Panel umschalten (Taste Punkt)`}
+              title={`${assistantName} öffnen/schließen (Taste .)`}
+              className={`lx-btn !min-h-[32px] !px-2.5 text-[13px] ${isOpen ? 'primary' : ''}`}
+            >
+              <Sparkles size={14} strokeWidth={1.8} className={isOpen ? '' : 'text-[var(--acc)]'} aria-hidden="true" />
+              <span>{assistantName}</span>
+              <kbd className={`lx-num text-[11px] px-1.5 py-0.5 ${isOpen ? 'bg-[var(--acc-deep)] text-[var(--txt)]' : 'bg-[var(--n2)] text-[var(--dim)]'}`}>.</kbd>
+            </button>
+          )}
+        </div>
       </div>
     </header>
   );
@@ -236,6 +273,23 @@ function MobileNav() {
   );
 }
 
+function MobileAssistantFab() {
+  const { isOpen, isFullscreenPage, togglePanel, assistantName } = useAssistant();
+  if (isOpen || isFullscreenPage) return null;
+  return (
+    <button
+      type="button"
+      data-track="assistant-toggle"
+      onClick={togglePanel}
+      aria-label={`${assistantName} öffnen`}
+      className="md:hidden fixed right-3 bottom-[76px] z-[55] lx-btn primary !min-h-[44px] px-3.5 shadow-lg"
+    >
+      <Sparkles size={16} strokeWidth={1.8} aria-hidden="true" />
+      <span>{assistantName}</span>
+    </button>
+  );
+}
+
 export default function AppShell({ config, children }) {
   const pathname = usePathname() || '/';
 
@@ -249,27 +303,35 @@ export default function AppShell({ config, children }) {
     );
   }
 
-  // /docs nutzt die volle verfügbare Höhe für das eingebettete Dokumentations-iframe
-  const isDocs = pathname === '/docs' || pathname.startsWith('/docs/');
+  // /docs und /assistant nutzen die volle verfügbare Höhe
+  const isFullHeight =
+    pathname === '/docs' ||
+    pathname.startsWith('/docs/') ||
+    pathname === '/assistant' ||
+    pathname.startsWith('/assistant/');
 
   return (
     <SiteConfigProvider config={config}>
-      <UsageTracker />
-      <div className={isDocs ? 'h-dvh flex flex-col overflow-hidden' : 'min-h-screen'}>
-        <DesktopNav />
-        <MobileNav />
-        {isDocs ? (
-          <main className="flex-1 min-h-0 flex flex-col md:pt-14 pb-16 md:pb-0">
-            {children}
-          </main>
-        ) : (
-          <main className="md:pt-14 pb-20 md:pb-8">
-            <div className="lx-wrap">
+      <AssistantProvider>
+        <UsageTracker />
+        <div className={isFullHeight ? 'h-dvh flex flex-col overflow-hidden' : 'min-h-screen'}>
+          <DesktopNav />
+          <MobileNav />
+          <MobileAssistantFab />
+          <AssistantPanel />
+          {isFullHeight ? (
+            <main className="flex-1 min-h-0 flex flex-col md:pt-14 pb-16 md:pb-0">
               {children}
-            </div>
-          </main>
-        )}
-      </div>
+            </main>
+          ) : (
+            <main className="md:pt-14 pb-20 md:pb-8">
+              <div className="lx-wrap">
+                {children}
+              </div>
+            </main>
+          )}
+        </div>
+      </AssistantProvider>
     </SiteConfigProvider>
   );
 }

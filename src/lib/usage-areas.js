@@ -4,8 +4,13 @@ export const KNOWN_AREAS = [
   // Navigation
   { area: 'nav-home', path: '/', label: 'Navigation: Heute', group: 'Navigation' },
   { area: 'nav-projects', path: '/projects', label: 'Navigation: Projekte', group: 'Navigation' },
+  { area: 'nav-goals', path: '/goals', label: 'Navigation: Ziele', group: 'Navigation' },
   { area: 'nav-calendar', path: '/calendar', label: 'Navigation: Kalender', group: 'Navigation' },
   { area: 'nav-heard', path: '/heard', label: 'Navigation: Mitschriften', group: 'Navigation' },
+  { area: 'nav-me', path: '/me', label: 'Navigation: Ich', group: 'Navigation' },
+  { area: 'nav-assistant', path: '/assistant', label: 'Navigation: Assistent', group: 'Navigation' },
+  { area: 'assistant-toggle', path: '/', label: 'Assistent: Panel umschalten', group: 'Assistent' },
+  { area: 'assistant-ask', path: '/', label: 'Assistent: Ask-Kontext', group: 'Assistent' },
   { area: 'nav-hub', path: '/hub', label: 'Navigation: Dienste', group: 'Navigation' },
   { area: 'nav-ai', path: '/ai', label: 'Navigation: KI', group: 'Navigation' },
   { area: 'nav-docs', path: '/docs', label: 'Navigation: Docs', group: 'Navigation' },

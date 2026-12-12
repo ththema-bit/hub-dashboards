@@ -10,6 +10,17 @@ const DEFAULTS = {
     ownerName: '',
   },
   docsUrl: '',
+  assistant: {
+    name: 'Assistant',
+    baseUrl: 'http://192.0.2.10:8643/v1',
+    keyEnv: 'ASSISTANT_API_KEY',
+    model: 'assistant',
+  },
+  collect: {
+    retentionDays: 0,
+    allowOsmTiles: false,
+    places: [],
+  },
   urls: {
     hubBase: 'http://192.0.2.10',
     prometheusUrl: 'http://192.0.2.10:9090',
@@ -138,6 +149,17 @@ function normalizeConfig(raw) {
     prometheusUrl: String(merged.urls?.prometheusUrl || '').replace(/\/+$/, ''),
     agentDashboardUrl: String(merged.urls?.agentDashboardUrl || '').replace(/\/+$/, ''),
   };
+  merged.assistant = {
+    name: String(merged.assistant?.name || 'Assistant').trim() || 'Assistant',
+    baseUrl: String(merged.assistant?.baseUrl || '').trim().replace(/\/+$/, ''),
+    keyEnv: String(merged.assistant?.keyEnv || 'ASSISTANT_API_KEY').trim() || 'ASSISTANT_API_KEY',
+    model: String(merged.assistant?.model || 'assistant').trim() || 'assistant',
+  };
+  merged.collect = {
+    retentionDays: Math.max(0, Number(merged.collect?.retentionDays) || 0),
+    allowOsmTiles: Boolean(merged.collect?.allowOsmTiles),
+    places: Array.isArray(merged.collect?.places) ? merged.collect.places : [],
+  };
   return merged;
 }
 
@@ -165,9 +187,20 @@ export function getSiteConfig() {
 
 export function getPublicSiteConfig() {
   const cfg = getSiteConfig();
+  const assistantName = String(process.env.ASSISTANT_NAME || cfg.assistant?.name || 'Assistant').trim() || 'Assistant';
+  const assistantModel = String(process.env.ASSISTANT_MODEL || cfg.assistant?.model || 'assistant').trim() || 'assistant';
+  const assistantBaseUrl = String(process.env.ASSISTANT_BASE_URL || cfg.assistant?.baseUrl || '').trim();
   return {
     site: cfg.site,
     docsUrl: cfg.docsUrl,
+    assistant: {
+      name: assistantName,
+      model: assistantModel,
+      configured: Boolean(assistantBaseUrl),
+    },
+    collect: {
+      allowOsmTiles: Boolean(cfg.collect?.allowOsmTiles),
+    },
     urls: {
       docsUrl: cfg.docsUrl,
       externalHubUrl: cfg.urls.externalHubUrl,
@@ -211,4 +244,29 @@ export function getPrometheusBase() {
 
 export function getDocsUrl() {
   return getSiteConfig().docsUrl || '';
+}
+
+export function getAssistantConfig() {
+  const cfg = getSiteConfig();
+  const keyEnv = cfg.assistant?.keyEnv || 'ASSISTANT_API_KEY';
+  const baseUrl = String(process.env.ASSISTANT_BASE_URL || cfg.assistant?.baseUrl || '')
+    .trim()
+    .replace(/\/+$/, '');
+  const apiKey = String(process.env[keyEnv] || process.env.ASSISTANT_API_KEY || '').trim();
+  const model = String(process.env.ASSISTANT_MODEL || cfg.assistant?.model || 'assistant').trim() || 'assistant';
+  const name = String(process.env.ASSISTANT_NAME || cfg.assistant?.name || 'Assistant').trim() || 'Assistant';
+  return { name, baseUrl, keyEnv, apiKey, model };
+}
+
+export function getCollectConfig() {
+  const cfg = getSiteConfig();
+  const envDays = process.env.COLLECT_RETENTION_DAYS;
+  const retentionDays = envDays !== undefined && envDays !== ''
+    ? Math.max(0, Number(envDays) || 0)
+    : Math.max(0, Number(cfg.collect?.retentionDays) || 0);
+  return {
+    retentionDays,
+    allowOsmTiles: Boolean(cfg.collect?.allowOsmTiles),
+    places: Array.isArray(cfg.collect?.places) ? cfg.collect.places : [],
+  };
 }

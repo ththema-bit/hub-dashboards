@@ -190,6 +190,119 @@ db.exec(`
   );
 `);
 
+// === ASSISTANT SESSIONS ===
+db.exec(`
+  CREATE TABLE IF NOT EXISTS assistant_sessions (
+    session_key TEXT PRIMARY KEY,
+    title TEXT NOT NULL DEFAULT '',
+    context_type TEXT DEFAULT '',
+    context_id TEXT DEFAULT '',
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now'))
+  );
+  CREATE TABLE IF NOT EXISTS assistant_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_key TEXT NOT NULL,
+    role TEXT NOT NULL CHECK(role IN ('user', 'assistant', 'system')),
+    content TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'sent' CHECK(status IN ('sending', 'sent', 'failed')),
+    meta TEXT DEFAULT '{}',
+    created_at TEXT DEFAULT (datetime('now')),
+    FOREIGN KEY (session_key) REFERENCES assistant_sessions(session_key) ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS idx_assistant_messages_session ON assistant_messages(session_key, id);
+  CREATE INDEX IF NOT EXISTS idx_assistant_sessions_updated ON assistant_sessions(updated_at);
+`);
+
+// === COLLECT ===
+db.exec(`
+  CREATE TABLE IF NOT EXISTS collect_locations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts INTEGER NOT NULL,
+    lat REAL NOT NULL,
+    lon REAL NOT NULL,
+    acc REAL,
+    alt REAL,
+    speed REAL,
+    src TEXT NOT NULL DEFAULT 'unknown',
+    created_at TEXT DEFAULT (datetime('now')),
+    UNIQUE(ts, src)
+  );
+  CREATE INDEX IF NOT EXISTS idx_collect_locations_ts ON collect_locations(ts);
+  CREATE INDEX IF NOT EXISTS idx_collect_locations_src_ts ON collect_locations(src, ts);
+
+  CREATE TABLE IF NOT EXISTS collect_usage (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    day TEXT NOT NULL,
+    device TEXT NOT NULL,
+    pkg TEXT NOT NULL,
+    label TEXT NOT NULL DEFAULT '',
+    ms INTEGER NOT NULL DEFAULT 0,
+    launches INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT DEFAULT (datetime('now')),
+    UNIQUE(day, device, pkg)
+  );
+  CREATE INDEX IF NOT EXISTS idx_collect_usage_day ON collect_usage(day);
+  CREATE INDEX IF NOT EXISTS idx_collect_usage_device_day ON collect_usage(device, day);
+
+  CREATE TABLE IF NOT EXISTS collect_urls (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts INTEGER NOT NULL,
+    url TEXT NOT NULL,
+    domain TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    app TEXT NOT NULL DEFAULT '',
+    device TEXT NOT NULL DEFAULT 'unknown',
+    created_at TEXT DEFAULT (datetime('now')),
+    UNIQUE(ts, url, device)
+  );
+  CREATE INDEX IF NOT EXISTS idx_collect_urls_ts ON collect_urls(ts);
+  CREATE INDEX IF NOT EXISTS idx_collect_urls_domain ON collect_urls(domain);
+  CREATE INDEX IF NOT EXISTS idx_collect_urls_device_ts ON collect_urls(device, ts);
+
+  CREATE TABLE IF NOT EXISTS collect_activity (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    device TEXT NOT NULL,
+    ts INTEGER NOT NULL,
+    duration REAL NOT NULL DEFAULT 0,
+    app TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    url TEXT DEFAULT '',
+    domain TEXT DEFAULT '',
+    created_at TEXT DEFAULT (datetime('now')),
+    UNIQUE(device, ts, app)
+  );
+  CREATE INDEX IF NOT EXISTS idx_collect_activity_ts ON collect_activity(ts);
+  CREATE INDEX IF NOT EXISTS idx_collect_activity_device_ts ON collect_activity(device, ts);
+
+  CREATE TABLE IF NOT EXISTS collect_sync (
+    device TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    last_sync_at TEXT NOT NULL DEFAULT (datetime('now')),
+    last_ts INTEGER,
+    last_count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (device, kind)
+  );
+`);
+
+// === GOALS ===
+db.exec(`
+  CREATE TABLE IF NOT EXISTS goals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    why TEXT DEFAULT '',
+    horizon TEXT NOT NULL DEFAULT 'month' CHECK(horizon IN ('week', 'month', 'year', 'life')),
+    status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'paused', 'achieved', 'archived')),
+    progress INTEGER NOT NULL DEFAULT 0 CHECK(progress >= 0 AND progress <= 100),
+    linked_project_ids TEXT NOT NULL DEFAULT '[]',
+    notes TEXT DEFAULT '',
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_goals_horizon ON goals(horizon);
+  CREATE INDEX IF NOT EXISTS idx_goals_status ON goals(status);
+`);
+
 // Additive Spalten (nur wenn sie fehlen, nie destruktiv) - gleiche Liste wie in connection.js
 [['projects', 'sort_order', 'INTEGER DEFAULT 0'],
  ['projects', 'link', "TEXT DEFAULT ''"]].forEach(([table, column, ddl]) => {

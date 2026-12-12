@@ -7,6 +7,17 @@
     "ownerName": ""
   },
   "docsUrl": "",
+  "assistant": {
+    "name": "Assistant",
+    "baseUrl": "http://192.0.2.10:8643/v1",
+    "keyEnv": "ASSISTANT_API_KEY",
+    "model": "assistant"
+  },
+  "collect": {
+    "retentionDays": 0,
+    "allowOsmTiles": false,
+    "places": []
+  },
   "urls": {
     "hubBase": "http://192.0.2.10",
     "prometheusUrl": "http://192.0.2.10:9090",

@@ -17,6 +17,8 @@ export function useSiteConfig() {
     return {
       site: { title: 'Homelab Hub', brandName: 'Cockpit', brandBadge: 'Lab', ownerName: '' },
       docsUrl: '',
+      assistant: { name: 'Assistant', model: 'assistant', configured: false },
+      collect: { allowOsmTiles: false },
       urls: {},
       hub: {},
       nav: {},

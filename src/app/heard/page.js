@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Search, Download, Trash2, ChevronDown, ChevronRight, RefreshCw, FileText } from 'lucide-react';
 import { LoadingState, EmptyState, ErrorState } from '@/components/States';
 import { PhIcon } from '@/components/PhosphorIcons';
+import { AskButton } from '@/components/AskButton';
 
 const TZ = 'Europe/Berlin';
 
@@ -449,6 +450,17 @@ export default function HeardPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      <AskButton
+                        context={{
+                          type: 'heard',
+                          id: dayData.day,
+                          title: `Mitschrift ${dayData.day} (${formatDayLong(dayData.day)})`,
+                          description: digests.length
+                            ? digests.map(d => `${d.title}: ${(d.points || []).join('; ')}`).join(' | ').slice(0, 600)
+                            : lines.slice(0, 8).map(l => l.text).join(' ').slice(0, 600),
+                          notes: `${digests.length} Zusammenfassungen, ${lines.length} Zeilen`,
+                        }}
+                      />
                       <button type="button" data-track="heard-export-md" onClick={handleExportMd} className="lx-btn primary">
                         <Download size={15} strokeWidth={1.6} aria-hidden="true" />
                         <span>Markdown</span>

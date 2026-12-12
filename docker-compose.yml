@@ -6,11 +6,19 @@ services:
     volumes:
       - ./data:/app/data
       - ./config:/app/config:ro
+    env_file:
+      - path: .env
+        required: false
     restart: unless-stopped
     environment:
       - NODE_ENV=production
-      # Optional overrides (defaults come from config/site.json)
+      # Optional overrides (defaults come from config/site.json or .env)
       # - SITE_CONFIG=/app/config/site.json
       # - HUB_BASE=http://192.0.2.10
       # - PROMETHEUS_URL=http://192.0.2.10:9090
       # - HEARD_TOKEN=
+      # - COLLECT_TOKEN=
+      # - COLLECT_RETENTION_DAYS=0
+      # - ASSISTANT_API_KEY=
+      # - ASSISTANT_BASE_URL=http://192.0.2.10:8643/v1
+      # - ASSISTANT_MODEL=assistant
