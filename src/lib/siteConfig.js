@@ -1,0 +1,214 @@
+import fs from 'fs';
+import path from 'path';
+
+const DEFAULTS = {
+  site: {
+    title: 'Homelab Hub',
+    description: 'Self-hosted homelab dashboard',
+    brandName: 'Cockpit',
+    brandBadge: 'Lab',
+    ownerName: '',
+  },
+  docsUrl: '',
+  urls: {
+    hubBase: 'http://192.0.2.10',
+    prometheusUrl: 'http://192.0.2.10:9090',
+    externalHubUrl: '',
+    externalHubLabel: 'Web-Hub',
+    externalHubHostLabel: '',
+    agentDashboardUrl: '',
+    agentDashboardName: 'Agent-Dashboard',
+    agentCronLabel: 'Agent-Cron',
+    publicDomainLabel: 'Public',
+    publicStatusFile: 'public-services.json',
+    calendarSubtitle: 'CalDAV · Nur lesen',
+  },
+  hub: {
+    netmap: {},
+    footerHostLabel: 'Hub-Host',
+  },
+  nav: {
+    hubMeta: 'Öffentliche & LAN-Dienste',
+    aiMeta: 'Agents, Tools & GPU',
+    docsLabel: 'Docs',
+    docsMeta: 'Lab-Doku & Bibliothek',
+  },
+  home: {
+    quickLinks: [],
+    gpuSectionTitle: 'Server GPUs',
+    serviceLabels: {},
+  },
+  ops: {
+    primaryHostLabel: 'Server',
+    serverSubtitle: 'Server · Nodes · Storage · jede Minute vom Host geprüft',
+    kanbanNeedsInputLabel: 'Wartet auf Eingabe',
+    gpu2ComfyDesc: 'Bilder & Videos (ComfyUI-Workflows)',
+    gpu2WorkerDesc: 'Lokales LLM für das Gateway-Modell „worker“',
+    gpu2TurboLabel: 'GPU-Turbo',
+    logSources: [
+      { key: 'manual', label: 'Manuell', tag: '' },
+      { key: 'agent', label: 'Agent', tag: 'acc' },
+      { key: 'system', label: 'System', tag: 'acc2' },
+    ],
+  },
+  ai: {
+    agents: [],
+    agentsNote: '',
+    webTools: [],
+    pcLauncher: {
+      enabled: false,
+      scheme: 'labai',
+      disabledHint: 'Diese Starter öffnen Programme direkt auf dem Desktop-PC und sind auf diesem Gerät deaktiviert.',
+      note: '',
+      tools: [],
+    },
+  },
+  lab: {
+    thresholds: {
+      gpuTempWarn: 80,
+      cpuTempWarn: 85,
+      diskPctWarn: 90,
+    },
+    hosts: [],
+    router: {
+      natSrcRegex: '192[.]0[.]2[.].*|198[.]51[.]100[.].*|203[.]0[.]113[.].*',
+      wanIfaces: [],
+      subnetIfaces: [],
+    },
+    knownIpNames: {},
+  },
+};
+
+function isPlainObject(v) {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+function deepMerge(base, override) {
+  if (!isPlainObject(override)) return base;
+  const out = { ...base };
+  for (const [k, v] of Object.entries(override)) {
+    if (v === undefined) continue;
+    if (isPlainObject(base[k]) && isPlainObject(v)) {
+      out[k] = deepMerge(base[k], v);
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+const warnedMissing = new Set();
+let cache = { filePath: null, mtimeMs: -1, config: null };
+
+function resolveConfigFile() {
+  const cwd = process.cwd();
+  const envPath = process.env.SITE_CONFIG ? String(process.env.SITE_CONFIG).trim() : '';
+  const primary = envPath
+    ? (path.isAbsolute(envPath) ? envPath : path.resolve(cwd, envPath))
+    : path.join(cwd, 'config', 'site.json');
+  const fallback = path.join(cwd, 'config', 'site.example.json');
+
+  if (fs.existsSync(primary)) {
+    return { filePath: primary, isFallback: false };
+  }
+
+  if (!warnedMissing.has(primary)) {
+    warnedMissing.add(primary);
+    console.warn(
+      `[siteConfig] Config file not found at ${primary}; falling back to ${fallback}`
+    );
+  }
+
+  if (fs.existsSync(fallback)) {
+    return { filePath: fallback, isFallback: true };
+  }
+
+  return { filePath: null, isFallback: true };
+}
+
+function normalizeConfig(raw) {
+  const merged = deepMerge(DEFAULTS, raw);
+  // Support both top-level docsUrl and urls.docsUrl
+  const docsUrl = String(merged.docsUrl || merged.urls?.docsUrl || '').trim();
+  merged.docsUrl = docsUrl;
+  merged.urls = {
+    ...merged.urls,
+    docsUrl,
+    hubBase: String(merged.urls?.hubBase || '').replace(/\/+$/, ''),
+    prometheusUrl: String(merged.urls?.prometheusUrl || '').replace(/\/+$/, ''),
+    agentDashboardUrl: String(merged.urls?.agentDashboardUrl || '').replace(/\/+$/, ''),
+  };
+  return merged;
+}
+
+export function getSiteConfig() {
+  const { filePath } = resolveConfigFile();
+  if (!filePath) {
+    return normalizeConfig({});
+  }
+
+  try {
+    const stat = fs.statSync(filePath);
+    if (cache.config && cache.filePath === filePath && cache.mtimeMs === stat.mtimeMs) {
+      return cache.config;
+    }
+    const rawText = fs.readFileSync(filePath, 'utf8');
+    const parsed = JSON.parse(rawText);
+    const config = normalizeConfig(parsed);
+    cache = { filePath, mtimeMs: stat.mtimeMs, config };
+    return config;
+  } catch (err) {
+    console.warn(`[siteConfig] Failed to load ${filePath}: ${err?.message || err}`);
+    return normalizeConfig({});
+  }
+}
+
+export function getPublicSiteConfig() {
+  const cfg = getSiteConfig();
+  return {
+    site: cfg.site,
+    docsUrl: cfg.docsUrl,
+    urls: {
+      docsUrl: cfg.docsUrl,
+      externalHubUrl: cfg.urls.externalHubUrl,
+      externalHubLabel: cfg.urls.externalHubLabel,
+      externalHubHostLabel: cfg.urls.externalHubHostLabel,
+      agentDashboardUrl: cfg.urls.agentDashboardUrl,
+      agentDashboardName: cfg.urls.agentDashboardName,
+      agentCronLabel: cfg.urls.agentCronLabel,
+      publicDomainLabel: cfg.urls.publicDomainLabel,
+      calendarSubtitle: cfg.urls.calendarSubtitle,
+    },
+    hub: {
+      footerHostLabel: cfg.hub.footerHostLabel,
+    },
+    nav: cfg.nav,
+    home: cfg.home,
+    ops: cfg.ops,
+    ai: cfg.ai,
+    lab: {
+      thresholds: cfg.lab.thresholds,
+      hosts: (cfg.lab.hosts || []).map(h => ({
+        id: h.id,
+        name: h.name,
+        role: h.role,
+        type: h.type,
+        optional: !!h.optional,
+      })),
+    },
+  };
+}
+
+export function getHubBase() {
+  const cfg = getSiteConfig();
+  return (process.env.HUB_BASE || cfg.urls.hubBase || '').replace(/\/+$/, '');
+}
+
+export function getPrometheusBase() {
+  const cfg = getSiteConfig();
+  return (process.env.PROMETHEUS_URL || cfg.urls.prometheusUrl || '').replace(/\/+$/, '');
+}
+
+export function getDocsUrl() {
+  return getSiteConfig().docsUrl || '';
+}

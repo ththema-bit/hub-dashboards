@@ -1,0 +1,626 @@
+'use client';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronRight, ChevronDown, Pencil, Trash2, ExternalLink, Inbox, PanelTop } from 'lucide-react';
+import { LoadingState, EmptyState, ErrorState } from '@/components/States';
+import { SearchBar } from '@/components/SearchBar';
+import { PhIcon } from '@/components/PhosphorIcons';
+import {
+  api, TodoCheck, PRIORITIES, PRIORITY_LABEL, PRIORITY_BADGE, TODO_STATUSES, TODO_STATUS_LABEL,
+} from '@/components/TodoBits';
+import { compareProjects, compareTodos, projectStats, isOpen, dueInfo } from '@/lib/projects';
+
+const statusTag = { active: 'acc2', paused: 'warn', completed: 'acc', archived: '' };
+const statusLabels = { active: 'Aktiv', paused: 'Pausiert', completed: 'Fertig', archived: 'Archiviert' };
+const statusStrip = { active: 'up', paused: 'degraded', completed: 'acc' };
+const categoryLabels = { general: 'Allgemein', career: 'Karriere', tech: 'Tech', gaming: 'Gaming' };
+const UNASSIGNED = 'none';
+const LS_OPEN = 'projects.open';
+const LS_DONE = 'projects.showDone';
+
+const emptyProject = { name: '', description: '', category: 'general', status: 'active', progress: 0, link: '', sort_order: 0 };
+const emptyTodo = { title: '', description: '', priority: 'medium', due_date: '' };
+
+/* ---------- Todo-Zeile ---------- */
+function TodoRow({ todo, projects, busy, onToggle, onPatch, onDelete }) {
+  const [open, setOpen] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const due = dueInfo(todo);
+  const done = todo.status === 'done';
+
+  return (
+    <li className="pj-todo" data-prio={todo.priority} data-done={done} data-todo-id={todo.id}>
+      <div className="pj-row" data-track="projects-todo-toggle">
+        <TodoCheck todo={todo} onToggle={onToggle} disabled={busy} />
+        <button type="button" className="pj-main" aria-expanded={open} onClick={() => { setOpen(!open); setConfirm(false); }}>
+          <div className="pj-title">{todo.title}</div>
+          <div className="flex gap-1.5 mt-1.5 flex-wrap items-center">
+            <span className={`lx-tag ${PRIORITY_BADGE[todo.priority] || ''}`}>{PRIORITY_LABEL[todo.priority] || todo.priority}</span>
+            {todo.status !== 'pending' && (
+              <span className={`lx-tag ${done ? 'acc2' : 'acc'}`}>{TODO_STATUS_LABEL[todo.status] || todo.status}</span>
+            )}
+            {due && (
+              <span className={`lx-tag ${due.overdue ? 'down' : due.today ? 'warn' : ''}`}>
+                {due.overdue ? 'überfällig ' : due.today ? 'heute ' : 'fällig '}{due.label}
+              </span>
+            )}
+          </div>
+        </button>
+        <span className="text-[var(--dim)] shrink-0 pr-2" aria-hidden="true">
+          {open ? <ChevronDown size={16} strokeWidth={1.6} /> : <ChevronRight size={16} strokeWidth={1.6} />}
+        </span>
+      </div>
+
+      {open && (
+        <div className="pj-detail">
+          <p className={`text-[14px] whitespace-pre-wrap mb-4 ${todo.description ? 'text-[var(--txt2)]' : 'text-[var(--dim)]'}`}>
+            {todo.description || 'Keine Beschreibung hinterlegt.'}
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+            <label>
+              <span className="lx-label mb-1">Status</span>
+              <select className="lx-input" value={todo.status} disabled={busy} aria-label="Status"
+                onChange={e => onPatch(todo, { status: e.target.value })}>
+                {TODO_STATUSES.map(s => <option key={s} value={s}>{TODO_STATUS_LABEL[s]}</option>)}
+                {!TODO_STATUSES.includes(todo.status) && <option value={todo.status}>{TODO_STATUS_LABEL[todo.status] || todo.status}</option>}
+              </select>
+            </label>
+            <label>
+              <span className="lx-label mb-1">Priorität</span>
+              <select className="lx-input" value={todo.priority} disabled={busy} aria-label="Priorität"
+                onChange={e => onPatch(todo, { priority: e.target.value })}>
+                {PRIORITIES.map(p => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}
+              </select>
+            </label>
+            <label>
+              <span className="lx-label mb-1">Fällig</span>
+              <input type="date" className="lx-input" value={(todo.due_date || '').slice(0, 10)} disabled={busy} aria-label="Fällig"
+                onChange={e => onPatch(todo, { due_date: e.target.value || null })} />
+            </label>
+            <label>
+              <span className="lx-label mb-1">Projekt</span>
+              <select className="lx-input" value={todo.project_id ?? ''} disabled={busy} aria-label="Projekt"
+                onChange={e => onPatch(todo, { project_id: e.target.value ? Number(e.target.value) : null })}>
+                <option value="">Ohne Projekt</option>
+                {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="flex items-center gap-2 mt-4 flex-wrap">
+            {confirm ? (
+              <>
+                <span className="text-[13px] text-[var(--down)]">Todo wirklich löschen?</span>
+                <button type="button" className="lx-btn danger" disabled={busy} onClick={() => onDelete(todo)}>Ja, löschen</button>
+                <button type="button" className="lx-btn ghost" onClick={() => setConfirm(false)}>Abbrechen</button>
+              </>
+            ) : (
+              <button type="button" className="lx-btn danger" onClick={() => setConfirm(true)}>
+                <Trash2 size={14} strokeWidth={1.6} aria-hidden="true" />
+                <span>Löschen</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/* ---------- Neues Todo (pro Projekt) ---------- */
+function AddTodo({ projectId, onCreate }) {
+  const [form, setForm] = useState(emptyTodo);
+  const [more, setMore] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const inputRef = useRef(null);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    const title = form.title.trim();
+    if (!title || saving) return;
+    setSaving(true);
+    const ok = await onCreate({
+      title,
+      description: form.description.trim(),
+      priority: form.priority,
+      due_date: form.due_date || null,
+      project_id: projectId,
+    });
+    setSaving(false);
+    if (ok) {
+      setForm({ ...emptyTodo, priority: form.priority });
+      inputRef.current?.focus();
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="pj-add border-t border-[var(--line)] p-4">
+      <div className="flex gap-2 items-stretch">
+        <input
+          ref={inputRef}
+          className="lx-input flex-1 min-w-0"
+          placeholder="Neues Todo hinzufügen …"
+          aria-label="Neues Todo"
+          value={form.title}
+          onChange={e => setForm({ ...form, title: e.target.value })}
+        />
+        <button type="submit" data-track="projects-todo-add" className="lx-btn icon shrink-0" disabled={!form.title.trim() || saving} aria-label="Todo anlegen">
+          <PhIcon name="plus" size={18} />
+        </button>
+      </div>
+      {more ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+          <textarea
+            className="lx-input sm:col-span-2"
+            rows={2}
+            placeholder="Beschreibung (optional)"
+            aria-label="Beschreibung"
+            value={form.description}
+            onChange={e => setForm({ ...form, description: e.target.value })}
+          />
+          <select className="lx-input" value={form.priority} aria-label="Priorität" onChange={e => setForm({ ...form, priority: e.target.value })}>
+            {PRIORITIES.map(p => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}
+          </select>
+          <input type="date" className="lx-input" value={form.due_date} aria-label="Fällig" onChange={e => setForm({ ...form, due_date: e.target.value })} />
+        </div>
+      ) : (
+        <button type="button" className="lx-link mt-2 py-1" onClick={() => setMore(true)}>
+          + Beschreibung, Priorität, Fälligkeit
+        </button>
+      )}
+    </form>
+  );
+}
+
+/* ---------- Projekt anlegen / bearbeiten ---------- */
+function ProjectForm({ project, categories, hasTodos, onSave, onDelete, onCancel }) {
+  const isNew = !project;
+  const [form, setForm] = useState(() => ({
+    ...emptyProject,
+    ...(project ? {
+      name: project.name || '', description: project.description || '', category: project.category || 'general',
+      status: project.status || 'active', progress: project.progress || 0, link: project.link || '', sort_order: project.sort_order || 0,
+    } : {}),
+  }));
+  const [saving, setSaving] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!form.name.trim() || saving) return;
+    setSaving(true);
+    await onSave({
+      name: form.name.trim(),
+      description: form.description.trim(),
+      category: form.category.trim() || 'general',
+      status: form.status,
+      progress: Math.max(0, Math.min(100, parseInt(form.progress, 10) || 0)),
+      link: form.link.trim(),
+      sort_order: parseInt(form.sort_order, 10) || 0,
+    });
+    setSaving(false);
+  };
+
+  return (
+    <form onSubmit={submit} className={isNew ? 'lx-panel acc mb-6' : 'p-4'}>
+      <div className="flex items-center justify-between mb-4">
+        <h3>{isNew ? 'Neues Projekt' : 'Projekt bearbeiten'}</h3>
+        <button type="button" onClick={onCancel} className="pj-icon -mr-2" aria-label="Schließen">
+          <PhIcon name="x" size={18} />
+        </button>
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <label className="col-span-2 md:col-span-4">
+          <span className="lx-label mb-1">Name</span>
+          <input required className="lx-input" value={form.name} onChange={set('name')} autoFocus aria-label="Name" />
+        </label>
+        <label className="col-span-2 md:col-span-4">
+          <span className="lx-label mb-1">Beschreibung</span>
+          <textarea className="lx-input" rows={2} value={form.description} onChange={set('description')} aria-label="Beschreibung" />
+        </label>
+        <label>
+          <span className="lx-label mb-1">Kategorie</span>
+          <input className="lx-input" list="pj-categories" value={form.category} onChange={set('category')} aria-label="Kategorie" />
+          <datalist id="pj-categories">{categories.map(c => <option key={c} value={c} />)}</datalist>
+        </label>
+        <label>
+          <span className="lx-label mb-1">Status</span>
+          <select className="lx-input" value={form.status} onChange={set('status')} aria-label="Status">
+            {Object.keys(statusLabels).map(s => <option key={s} value={s}>{statusLabels[s]}</option>)}
+          </select>
+        </label>
+        <label>
+          <span className="lx-label mb-1">Fortschritt %</span>
+          <input type="number" min="0" max="100" className="lx-input lx-num" value={form.progress} onChange={set('progress')} aria-label="Fortschritt" />
+        </label>
+        <label>
+          <span className="lx-label mb-1">Reihenfolge</span>
+          <input type="number" className="lx-input lx-num" value={form.sort_order} onChange={set('sort_order')} aria-label="Reihenfolge" />
+        </label>
+        <label className="col-span-2 md:col-span-4">
+          <span className="lx-label mb-1">Link / Ordner</span>
+          <input className="lx-input" placeholder="https://… oder /pfad/zum/projekt" value={form.link} onChange={set('link')} aria-label="Link" />
+        </label>
+      </div>
+      <p className="lx-meta mt-3">
+        {hasTodos
+          ? 'Dieses Projekt hat Todos: der angezeigte Fortschritt kommt aus erledigt/gesamt; der Wert hier ist nur der Rückfall.'
+          : 'Der Fortschritt-Wert gilt, solange das Projekt keine Todos hat. Danach zählt erledigt/gesamt.'}
+      </p>
+      <div className="flex items-center gap-2 mt-4 flex-wrap">
+        <button type="submit" className="lx-btn primary" disabled={saving || !form.name.trim()}>Speichern</button>
+        <button type="button" className="lx-btn ghost" onClick={onCancel}>Abbrechen</button>
+        {!isNew && (confirm ? (
+          <span className="flex items-center gap-2 flex-wrap ml-auto">
+            <span className="text-[13px] text-[var(--down)]">Projekt löschen? Todos wandern nach „Ohne Projekt“.</span>
+            <button type="button" className="lx-btn danger" onClick={() => onDelete(project)}>Ja, löschen</button>
+            <button type="button" className="lx-btn ghost" onClick={() => setConfirm(false)}>Nein</button>
+          </span>
+        ) : (
+          <button type="button" className="lx-btn danger ml-auto" onClick={() => setConfirm(true)}>
+            <Trash2 size={14} strokeWidth={1.6} aria-hidden="true" />
+            <span>Projekt löschen</span>
+          </button>
+        ))}
+      </div>
+    </form>
+  );
+}
+
+function ProjectLink({ link }) {
+  if (!link) return null;
+  if (/^https?:\/\//i.test(link)) {
+    return (
+      <a href={link} target="_blank" rel="noreferrer" className="lx-link text-[13px] break-all">
+        <ExternalLink size={12} strokeWidth={1.6} className="shrink-0" aria-hidden="true" />
+        <span>{link.replace(/^https?:\/\//i, '')}</span>
+      </a>
+    );
+  }
+  return <span className="lx-num text-[12px] text-[var(--txt2)] break-all">{link}</span>;
+}
+
+/* ---------- Seite ---------- */
+export default function ProjectsPage() {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [actionError, setActionError] = useState(null);
+  const [filter, setFilter] = useState('all');
+  const [query, setQuery] = useState('');
+  const [showDone, setShowDone] = useState(false);
+  const [openIds, setOpenIds] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [busyIds, setBusyIds] = useState(() => new Set());
+
+  const load = useCallback(async (silent = false) => {
+    if (!silent) { setLoading(true); setError(null); }
+    try {
+      const d = await api('/api/projects/overview');
+      setData({ projects: d.projects || [], unassigned: d.unassigned || [] });
+      if (!silent) setError(null);
+    } catch (e) {
+      if (silent) setActionError(`Aktualisieren fehlgeschlagen: ${e.message}`);
+      else setError(e.message);
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    try {
+      setShowDone(localStorage.getItem(LS_DONE) === '1');
+      const stored = JSON.parse(localStorage.getItem(LS_OPEN) || 'null');
+      if (Array.isArray(stored)) setOpenIds(new Set(stored));
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    if (openIds !== null || !data) return;
+    setOpenIds(new Set(data.projects.filter(p => p.status === 'active' && p.open_count > 0).map(p => p.id)));
+  }, [data, openIds]);
+
+  const toggleOpen = (id) => {
+    const next = new Set(openIds || []);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    setOpenIds(next);
+    try { localStorage.setItem(LS_OPEN, JSON.stringify([...next])); } catch {}
+  };
+
+  const toggleShowDone = () => {
+    const next = !showDone;
+    setShowDone(next);
+    try { localStorage.setItem(LS_DONE, next ? '1' : '0'); } catch {}
+  };
+
+  const applyLocal = useCallback((fn) => {
+    setData(prev => {
+      if (!prev) return prev;
+      const all = fn([...prev.projects.flatMap(p => p.todos), ...prev.unassigned]);
+      const ids = new Set(prev.projects.map(p => p.id));
+      const projects = prev.projects.map(p => {
+        const todos = all.filter(t => t.project_id === p.id).sort(compareTodos);
+        return { ...p, ...projectStats(p, todos), todos };
+      }).sort(compareProjects);
+      const unassigned = all.filter(t => t.project_id == null || !ids.has(t.project_id)).sort(compareTodos);
+      return { projects, unassigned };
+    });
+  }, []);
+
+  const withBusy = async (id, fn) => {
+    setBusyIds(prev => new Set(prev).add(id));
+    setActionError(null);
+    try {
+      await fn();
+      return true;
+    } catch (e) {
+      setActionError(e.message);
+      await load(true);
+      return false;
+    } finally {
+      setBusyIds(prev => { const n = new Set(prev); n.delete(id); return n; });
+    }
+  };
+
+  const patchTodo = (todo, patch) => withBusy(`t${todo.id}`, async () => {
+    applyLocal(all => all.map(t => (t.id === todo.id ? { ...t, ...patch } : t)));
+    const updated = await api(`/api/todos/${todo.id}`, 'PATCH', patch);
+    applyLocal(all => all.map(t => (t.id === todo.id ? updated : t)));
+  });
+
+  const toggleTodo = (todo) => patchTodo(todo, { status: todo.status === 'done' ? 'pending' : 'done' });
+
+  const deleteTodo = (todo) => withBusy(`t${todo.id}`, async () => {
+    await api(`/api/todos/${todo.id}`, 'DELETE');
+    applyLocal(all => all.filter(t => t.id !== todo.id));
+  });
+
+  const createTodo = (payload) => withBusy('new-todo', async () => {
+    const created = await api('/api/todos/create', 'POST', payload);
+    applyLocal(all => [...all, created]);
+  });
+
+  const saveProject = (project) => async (payload) => {
+    const ok = await withBusy('project', async () => {
+      if (project) await api(`/api/projects/${project.id}`, 'PATCH', payload);
+      else {
+        const created = await api('/api/projects/create', 'POST', payload);
+        setOpenIds(prev => new Set(prev || []).add(created.id));
+      }
+      await load(true);
+    });
+    if (ok) setEditing(null);
+  };
+
+  const deleteProject = async (project) => {
+    const ok = await withBusy('project', async () => {
+      await api(`/api/projects/${project.id}`, 'DELETE');
+      await load(true);
+    });
+    if (ok) setEditing(null);
+  };
+
+  const projects = data?.projects || [];
+  const unassigned = data?.unassigned || [];
+  const categories = useMemo(
+    () => [...new Set([...Object.keys(categoryLabels), ...projects.map(p => p.category).filter(Boolean)])],
+    [projects],
+  );
+
+  const view = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const pick = (todos, nameMatch) => todos.filter(t =>
+      (showDone || isOpen(t)) && (!q || nameMatch || (t.title || '').toLowerCase().includes(q)));
+    const groups = [];
+    for (const p of projects) {
+      if (filter !== 'all' && p.status !== filter) continue;
+      const nameMatch = !!q && (p.name || '').toLowerCase().includes(q);
+      const todos = pick(p.todos, nameMatch);
+      const todoMatch = !!q && p.todos.some(t => (t.title || '').toLowerCase().includes(q));
+      if (q && !nameMatch && !todoMatch) continue;
+      groups.push({ project: p, todos, forceOpen: !!q && todos.length > 0 && todoMatch });
+    }
+    const loose = pick(unassigned, false);
+    const looseMatch = !q || unassigned.some(t => (t.title || '').toLowerCase().includes(q));
+    return { groups, loose, showLoose: unassigned.length > 0 && looseMatch, searching: !!q };
+  }, [projects, unassigned, filter, query, showDone]);
+
+  const counts = useMemo(() => {
+    const c = { all: projects.length, active: 0, paused: 0, completed: 0 };
+    projects.forEach(p => { if (c[p.status] !== undefined) c[p.status] += 1; });
+    return c;
+  }, [projects]);
+
+  const filters = [
+    { key: 'all', label: 'Alle' },
+    { key: 'active', label: 'Aktiv' },
+    { key: 'paused', label: 'Pausiert' },
+    { key: 'completed', label: 'Fertig' },
+  ];
+
+  if (loading) return <LoadingState title="Projekte" label="Projekte und Todos werden geladen …" />;
+  if (error) return <ErrorState error={error} onRetry={() => load()} />;
+
+  const openTotal = projects.reduce((n, p) => n + p.open_count, 0) + unassigned.filter(isOpen).length;
+  const isExpanded = (id, forceOpen) => forceOpen || !!openIds?.has(id);
+
+  const todoList = (todos, emptyText) => (
+    todos.length === 0 ? (
+      <p className="text-[13px] text-[var(--dim)] px-4 py-3 border-t border-[var(--line)]">{emptyText}</p>
+    ) : (
+      <ul className="list-none m-0 p-0">
+        {todos.map(t => (
+          <TodoRow key={t.id} todo={t} projects={projects} busy={busyIds.has(`t${t.id}`)}
+            onToggle={toggleTodo} onPatch={patchTodo} onDelete={deleteTodo} />
+        ))}
+      </ul>
+    )
+  );
+
+  const emptyTodosText = (all) => {
+    if (view.searching) return 'Kein Todo passt zur Suche.';
+    if (all.length === 0) return 'Noch keine Todos.';
+    return `Alles erledigt (${all.length}). „Erledigte zeigen“ blendet sie ein.`;
+  };
+
+  return (
+    <div>
+      <header className="lx-head">
+        <div>
+          <h1>Projekte</h1>
+          <span className="lx-sub">
+            <span className="lx-num">{counts.active}</span> aktiv · <span className="lx-num">{openTotal}</span> Todos offen
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <a href="/widget" target="_blank" rel="noreferrer" data-track="projects-widget-link" className="lx-btn" title="Kompakte Ansicht für ein kleines Fenster">
+            <PanelTop size={15} strokeWidth={1.6} aria-hidden="true" />
+            <span>Widget</span>
+          </a>
+          <button type="button" data-track="projects-new-project" onClick={() => setEditing(editing === 'new' ? null : 'new')} className="lx-btn primary">
+            <PhIcon name="plus" size={16} />
+            <span>Projekt</span>
+          </button>
+        </div>
+      </header>
+
+      <div className="mb-4">
+        <SearchBar value={query} onChange={setQuery} placeholder="Projekte und Todos durchsuchen…" />
+      </div>
+
+      <div className="flex items-center justify-between gap-3 mb-6 flex-wrap">
+        <div className="flex gap-2 overflow-x-auto" role="group" aria-label="Projektstatus filtern">
+          {filters.map(f => (
+            <button
+              key={f.key}
+              type="button"
+              data-track="projects-filter-status"
+              onClick={() => setFilter(f.key)}
+              aria-pressed={filter === f.key}
+              className={`lx-chip ${filter === f.key ? 'on' : ''}`}
+            >
+              <span>{f.label}</span>
+              <span className="lx-num opacity-75">{counts[f.key]}</span>
+            </button>
+          ))}
+        </div>
+        <button type="button" data-track="projects-toggle-done" className="pj-switch" role="switch" aria-checked={showDone} onClick={toggleShowDone}>
+          <i aria-hidden="true" />
+          <span>Erledigte zeigen</span>
+        </button>
+      </div>
+
+      {actionError && (
+        <div className="lx-block mb-4 flex items-center gap-3 text-[14px] text-[var(--down)]" data-st="down" role="alert">
+          <PhIcon name="x" size={18} className="shrink-0" />
+          <span className="flex-1">Hat nicht geklappt: {actionError}</span>
+          <button type="button" className="pj-icon" onClick={() => setActionError(null)} aria-label="Meldung schließen">
+            <PhIcon name="x" size={16} />
+          </button>
+        </div>
+      )}
+
+      {editing === 'new' && (
+        <ProjectForm categories={categories} hasTodos={false} onSave={saveProject(null)} onCancel={() => setEditing(null)} />
+      )}
+
+      {view.groups.length === 0 && !view.showLoose ? (
+        <EmptyState
+          title={view.searching ? 'Keine Ergebnisse' : 'Keine Projekte'}
+          description={view.searching ? `Nichts für „${query}“ gefunden.` : filter !== 'all' ? 'Kein Projekt mit diesem Status.' : 'Lege dein erstes Projekt an.'}
+          actionLabel={!view.searching && filter === 'all' ? 'Projekt erstellen' : null}
+          onAction={!view.searching && filter === 'all' ? () => setEditing('new') : null}
+        />
+      ) : (
+        <div className="space-y-4">
+          {view.groups.map(({ project: p, todos, forceOpen }) => {
+            const expanded = isExpanded(p.id, forceOpen);
+            const pct = p.progress_effective;
+            return (
+              <section key={p.id} className="lx-block !p-0" data-st={statusStrip[p.status]} data-project-id={p.id}>
+                {editing === p.id ? (
+                  <ProjectForm project={p} categories={categories} hasTodos={p.todo_count > 0}
+                    onSave={saveProject(p)} onDelete={deleteProject} onCancel={() => setEditing(null)} />
+                ) : (
+                  <div className="flex items-start">
+                    <button type="button" data-track="projects-accordion" className="pj-head" aria-expanded={expanded} onClick={() => toggleOpen(p.id)}>
+                      <div className="flex items-start gap-2.5">
+                        <span className="text-[var(--dim)] mt-0.5 shrink-0" aria-hidden="true">
+                          {expanded ? <ChevronDown size={18} strokeWidth={1.6} /> : <ChevronRight size={18} strokeWidth={1.6} />}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="pj-name">{p.name}</span>
+                            <span className={`lx-tag ${statusTag[p.status] || ''}`}>{statusLabels[p.status] || p.status}</span>
+                            <span className="lx-tag">{categoryLabels[p.category] || p.category}</span>
+                          </div>
+                          {p.description && <p className="lx-meta mt-1.5 pj-clamp">{p.description}</p>}
+                          <div className="flex items-center gap-3 mt-3">
+                            <div className="lx-bar flex-1" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+                              <i style={{ width: `${pct}%` }} />
+                            </div>
+                            <span className="lx-num text-[13px] text-[var(--txt2)] w-10 text-right">{pct}%</span>
+                          </div>
+                          <div className="flex gap-x-4 gap-y-1 mt-2 text-[13px] text-[var(--dim)] flex-wrap items-center">
+                            <span><span className="lx-num text-[var(--txt)] font-medium">{p.open_count}</span> offen</span>
+                            <span><span className="lx-num text-[var(--txt)] font-medium">{p.done_count}</span> erledigt</span>
+                            {p.hot_count > 0 && <span className="text-[var(--warn)]"><span className="lx-num">{p.hot_count}</span> dringend/hoch</span>}
+                            {!p.progress_auto && <span>Fortschritt manuell</span>}
+                          </div>
+                        </div>
+                      </div>
+                    </button>
+                    <button type="button" className="pj-icon mt-2 mr-2" onClick={() => setEditing(p.id)} aria-label={`Projekt ${p.name} bearbeiten`}>
+                      <Pencil size={16} strokeWidth={1.6} aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+
+                {expanded && editing !== p.id && (
+                  <div>
+                    {p.link && <div className="px-4 pb-3 pl-[44px]"><ProjectLink link={p.link} /></div>}
+                    {todoList(todos, emptyTodosText(p.todos))}
+                    <AddTodo projectId={p.id} onCreate={createTodo} />
+                  </div>
+                )}
+              </section>
+            );
+          })}
+
+          {view.showLoose && (() => {
+            const expanded = isExpanded(UNASSIGNED, view.searching && view.loose.length > 0);
+            const openCount = unassigned.filter(isOpen).length;
+            return (
+              <section className="lx-block !p-0" data-project-id="none">
+                <button type="button" className="pj-head w-full" aria-expanded={expanded} onClick={() => toggleOpen(UNASSIGNED)}>
+                  <div className="flex items-start gap-2.5">
+                    <span className="text-[var(--dim)] mt-0.5 shrink-0" aria-hidden="true">
+                      {expanded ? <ChevronDown size={18} strokeWidth={1.6} /> : <ChevronRight size={18} strokeWidth={1.6} />}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <Inbox size={16} strokeWidth={1.6} className="text-[var(--dim)]" aria-hidden="true" />
+                        <span className="pj-name">Ohne Projekt</span>
+                      </div>
+                      <div className="flex gap-4 mt-1.5 text-[13px] text-[var(--dim)]">
+                        <span><span className="lx-num text-[var(--txt)] font-medium">{openCount}</span> offen</span>
+                        <span><span className="lx-num text-[var(--txt)] font-medium">{unassigned.length - openCount}</span> erledigt</span>
+                      </div>
+                    </div>
+                  </div>
+                </button>
+                {expanded && (
+                  <div>
+                    {todoList(view.loose, emptyTodosText(unassigned))}
+                    <AddTodo projectId={null} onCreate={createTodo} />
+                  </div>
+                )}
+              </section>
+            );
+          })()}
+        </div>
+      )}
+    </div>
+  );
+}

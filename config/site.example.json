@@ -1,0 +1,264 @@
+{
+  "site": {
+    "title": "Homelab Hub",
+    "description": "Self-hosted homelab dashboard for projects, calendar, notes, lab monitoring, AI tools, and docs",
+    "brandName": "Cockpit",
+    "brandBadge": "Lab",
+    "ownerName": ""
+  },
+  "docsUrl": "",
+  "urls": {
+    "hubBase": "http://192.0.2.10",
+    "prometheusUrl": "http://192.0.2.10:9090",
+    "externalHubUrl": "",
+    "externalHubLabel": "Web-Hub",
+    "externalHubHostLabel": "hub.example.internal",
+    "agentDashboardUrl": "http://192.0.2.10:9119",
+    "agentDashboardName": "Agent-Dashboard",
+    "agentCronLabel": "Agent-Cron",
+    "publicDomainLabel": "example.org",
+    "publicStatusFile": "public-services.json",
+    "calendarSubtitle": "CalDAV (Radicale) · Nur lesen · Pflege über Handy / DAVx5"
+  },
+  "hub": {
+    "netmap": {},
+    "footerHostLabel": "Hub-Host"
+  },
+  "nav": {
+    "hubMeta": "Öffentliche & LAN-Dienste",
+    "aiMeta": "Agents, Tools & GPU",
+    "docsLabel": "Docs",
+    "docsMeta": "Lab-Doku & Bibliothek"
+  },
+  "home": {
+    "quickLinks": [
+      {
+        "name": "Agent 1",
+        "sub": "Chat im Agent-Dashboard",
+        "href": "http://192.0.2.10:9119/chat?profile=agent1",
+        "icon": "message",
+        "ext": true,
+        "track": "home-quick-agent1"
+      },
+      {
+        "name": "Agent 2",
+        "sub": "Chat im Agent-Dashboard",
+        "href": "http://192.0.2.10:9119/chat?profile=agent2",
+        "icon": "message",
+        "ext": true,
+        "track": "home-quick-agent2"
+      },
+      {
+        "name": "Code Web",
+        "sub": "Coding-Agent im Browser",
+        "href": "http://192.0.2.20:4096",
+        "icon": "code",
+        "ext": true,
+        "track": "home-quick-code"
+      },
+      {
+        "name": "Media",
+        "sub": "Filme & Serien",
+        "href": "http://192.0.2.20:8096",
+        "icon": "play",
+        "ext": true,
+        "track": "home-quick-media"
+      },
+      {
+        "name": "Downloads",
+        "sub": "Download-Client",
+        "href": "http://192.0.2.10:8092",
+        "icon": "download",
+        "ext": true,
+        "track": "home-quick-downloads"
+      },
+      {
+        "name": "KI-Zentrale",
+        "sub": "Agents, Tools & GPU",
+        "href": "/ai",
+        "icon": "bot",
+        "ext": false,
+        "track": "home-quick-ai"
+      }
+    ],
+    "gpuSectionTitle": "Server GPUs",
+    "serviceLabels": {
+      "brain": "Brain",
+      "worker": "Worker",
+      "embed": "Embed",
+      "gateway": "Gateway",
+      "comfyui": "ComfyUI",
+      "hermes": "Agent-Host",
+      "hermes-web": "Agent-Chat",
+      "opencode-web": "Code Web",
+      "vpn": "VPN",
+      "torrents": "Downloads",
+      "jellyfin": "Media",
+      "nas": "NAS"
+    }
+  },
+  "ops": {
+    "primaryHostLabel": "Server",
+    "serverSubtitle": "AI-Node · Server · NAS · jede Minute vom Host geprüft",
+    "kanbanNeedsInputLabel": "Wartet auf Eingabe",
+    "gpu2ComfyDesc": "Bilder & Videos (ComfyUI-Workflows)",
+    "gpu2WorkerDesc": "Lokales LLM für das Gateway-Modell „worker“",
+    "gpu2TurboLabel": "GPU-Turbo",
+    "logSources": [
+      { "key": "manual", "label": "Manuell", "tag": "" },
+      { "key": "agent", "label": "Agent", "tag": "acc" },
+      { "key": "system", "label": "System", "tag": "acc2" }
+    ]
+  },
+  "ai": {
+    "agents": [
+      {
+        "id": "agent1",
+        "name": "Agent 1",
+        "role": "Admin & Projekte",
+        "model": "Cloud Model",
+        "initial": "1",
+        "primary": true
+      },
+      {
+        "id": "agent2",
+        "name": "Agent 2",
+        "role": "Lokaler Assistent",
+        "model": "Local LLM (GPU-Node)",
+        "initial": "2",
+        "primary": false
+      }
+    ],
+    "agentsNote": "„Schreiben“ öffnet den Chat im konfigurierten Agent-Dashboard.",
+    "webTools": [
+      {
+        "name": "Code Web",
+        "desc": "Coding-Agent im Browser über das LLM-Gateway",
+        "url": "http://192.0.2.20:4096",
+        "icon": "code",
+        "st": "opencode-web",
+        "host": "AI-Node"
+      },
+      {
+        "name": "Agent-Dashboard",
+        "desc": "Chat, Sessions, Cron, Skills und Logs",
+        "url": "http://192.0.2.10:9119",
+        "icon": "bot",
+        "st": "hermes-web",
+        "host": "Server"
+      },
+      {
+        "name": "LLM-Gateway",
+        "desc": "Keys und Usage pro Tool und Agent",
+        "url": "http://192.0.2.20:4000/ui",
+        "icon": "network",
+        "st": "gateway",
+        "host": "AI-Node"
+      },
+      {
+        "name": "ComfyUI",
+        "desc": "Bild- und Video-Workflows",
+        "url": "http://192.0.2.20:8191",
+        "icon": "workflow",
+        "st": "comfyui",
+        "host": "AI-Node"
+      }
+    ],
+    "pcLauncher": {
+      "enabled": true,
+      "scheme": "labai",
+      "disabledHint": "Diese Starter öffnen Programme direkt auf dem Desktop-PC und sind auf diesem Gerät deaktiviert.",
+      "note": "Optionaler lokaler URI-Handler für Desktop-Programme. Passe die Liste in config/site.json an.",
+      "tools": [
+        {
+          "id": "code",
+          "name": "Terminal Coding Agent",
+          "desc": "Lokaler Coding-Agent über das Gateway",
+          "icon": "code"
+        },
+        {
+          "id": "tools",
+          "name": "Alle KI-Tools",
+          "desc": "Lokalen Tools-Ordner öffnen",
+          "icon": "folder"
+        }
+      ]
+    }
+  },
+  "lab": {
+    "thresholds": {
+      "gpuTempWarn": 80,
+      "cpuTempWarn": 85,
+      "diskPctWarn": 90
+    },
+    "hosts": [
+      {
+        "id": "server",
+        "promHost": "server",
+        "promJob": "node_server",
+        "name": "Server",
+        "subtitle": "Linux · Docker & Monitoring",
+        "ips": ["192.0.2.10"],
+        "role": "server",
+        "type": "linux",
+        "optional": false,
+        "netDeviceRegex": "eth0|enp.*|eno.*"
+      },
+      {
+        "id": "ai-node",
+        "promHost": "ai-node",
+        "promJob": "node_ai",
+        "gpuJob": "gpu_ai",
+        "name": "AI Box",
+        "subtitle": "Linux · GPU Server",
+        "ips": ["192.0.2.20"],
+        "role": "ai",
+        "type": "gpu_server",
+        "optional": false,
+        "netDeviceRegex": "eth0|bond0"
+      },
+      {
+        "id": "router",
+        "promHost": "router",
+        "promJob": "router",
+        "name": "Router",
+        "subtitle": "OpenWrt · Gateway",
+        "ips": ["192.0.2.1"],
+        "exporterPort": 9100,
+        "role": "network",
+        "type": "router",
+        "optional": false
+      },
+      {
+        "id": "desktop-pc",
+        "promHost": "desktop-pc",
+        "promJob": "desktop_pc",
+        "name": "Desktop-PC",
+        "subtitle": "Windows · Workstation (oft aus)",
+        "ips": ["198.51.100.10"],
+        "exporterPort": 9182,
+        "role": "workstation",
+        "type": "windows",
+        "optional": true
+      }
+    ],
+    "router": {
+      "natSrcRegex": "192[.]0[.]2[.].*|198[.]51[.]100[.].*|203[.]0[.]113[.].*",
+      "wanIfaces": [
+        { "device": "eth0", "id": "wan1", "name": "WAN 1", "detail": "Primary uplink" },
+        { "device": "eth1", "id": "wan2", "name": "WAN 2", "detail": "Secondary uplink" }
+      ],
+      "subnetIfaces": [
+        { "device": "eth2", "id": "lan", "name": "LAN", "cidr": "198.51.100.0/24" },
+        { "device": "eth2.30", "id": "lab", "name": "Lab", "cidr": "192.0.2.0/24" },
+        { "device": "eth3", "id": "guest", "name": "Guest", "cidr": "203.0.113.0/24" }
+      ]
+    },
+    "knownIpNames": {
+      "192.0.2.10": "Server",
+      "192.0.2.20": "AI Box",
+      "198.51.100.10": "Desktop-PC",
+      "192.0.2.1": "Router"
+    }
+  }
+}

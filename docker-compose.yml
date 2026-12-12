@@ -1,0 +1,16 @@
+services:
+  dashboard:
+    build: .
+    ports:
+      - "0.0.0.0:3000:3000"
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config:ro
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      # Optional overrides (defaults come from config/site.json)
+      # - SITE_CONFIG=/app/config/site.json
+      # - HUB_BASE=http://192.0.2.10
+      # - PROMETHEUS_URL=http://192.0.2.10:9090
+      # - HEARD_TOKEN=
