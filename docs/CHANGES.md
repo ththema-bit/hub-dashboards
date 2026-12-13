@@ -1,5 +1,13 @@
 # UI Changes Log
 
+## 2026-12-13 · Kanban-Kachel zeigt Vibe Kanban
+
+Die Kanban-Kachel auf `/`, `/ai` und `/server` zeigt jetzt Vibe Kanban statt des Agent-Kanbans aus `/api/ops` (`ops.kanban` wird ignoriert).
+- **Neu:** `src/app/api/vk/route.js` (Proxy auf `${HUB_BASE}/vk.json`, 30 s Cache, `stale` nach 5 min, nur bekannte Felder)
+- **Geändert:** `KanbanTile` in `src/components/OpsPanels.js` (Zahlen To do / In progress / In review / Done, Liste "Wartet auf dich",
+  laufende Agents, auf `/ai` und `/server` zusätzlich "Erledigt (24 h)", Link "Board öffnen"), Config-Block `kanban`
+  (`name`, `url`, `file`, `needsInputLabel`), `ops.kanbanNeedsInputLabel` entfällt, Track-ID `kanban-board-open` statt `server-kanban-link`.
+
 ## 2026-11-22 · Hub: Start-/Neustart-Knöpfe pro Dienst (cockpit-svc, Claude Code)
 
 Anlass: Dienste sollen bei Bedarf direkt aus dem Hub gestartet oder neu gestartet werden können. Jetzt hat jede Hub-Kachel, deren host:port in der

@@ -21,6 +21,7 @@ export function useSiteConfig() {
       collect: { allowOsmTiles: false },
       urls: {},
       hub: {},
+      kanban: { name: 'Vibe Kanban', url: '', needsInputLabel: 'Wartet auf dich' },
       nav: {},
       home: { quickLinks: [], serviceLabels: {} },
       ops: { logSources: [] },

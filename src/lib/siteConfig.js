@@ -34,6 +34,12 @@ const DEFAULTS = {
     publicStatusFile: 'public-services.json',
     calendarSubtitle: 'CalDAV · Nur lesen',
   },
+  kanban: {
+    name: 'Vibe Kanban',
+    url: '',
+    file: 'vk.json',
+    needsInputLabel: 'Wartet auf dich',
+  },
   hub: {
     netmap: {},
     footerHostLabel: 'Hub-Host',
@@ -52,7 +58,6 @@ const DEFAULTS = {
   ops: {
     primaryHostLabel: 'Server',
     serverSubtitle: 'Server · Nodes · Storage · jede Minute vom Host geprüft',
-    kanbanNeedsInputLabel: 'Wartet auf Eingabe',
     gpu2ComfyDesc: 'Bilder & Videos (ComfyUI-Workflows)',
     gpu2WorkerDesc: 'Lokales LLM für das Gateway-Modell „worker“',
     gpu2TurboLabel: 'GPU-Turbo',
@@ -149,6 +154,12 @@ function normalizeConfig(raw) {
     prometheusUrl: String(merged.urls?.prometheusUrl || '').replace(/\/+$/, ''),
     agentDashboardUrl: String(merged.urls?.agentDashboardUrl || '').replace(/\/+$/, ''),
   };
+  merged.kanban = {
+    name: String(merged.kanban?.name || 'Vibe Kanban').trim() || 'Vibe Kanban',
+    url: String(merged.kanban?.url || '').trim().replace(/\/+$/, ''),
+    file: String(merged.kanban?.file || 'vk.json').trim().replace(/^\/+/, '') || 'vk.json',
+    needsInputLabel: String(merged.kanban?.needsInputLabel || 'Wartet auf dich').trim() || 'Wartet auf dich',
+  };
   merged.assistant = {
     name: String(merged.assistant?.name || 'Assistant').trim() || 'Assistant',
     baseUrl: String(merged.assistant?.baseUrl || '').trim().replace(/\/+$/, ''),
@@ -214,6 +225,11 @@ export function getPublicSiteConfig() {
     },
     hub: {
       footerHostLabel: cfg.hub.footerHostLabel,
+    },
+    kanban: {
+      name: cfg.kanban.name,
+      url: cfg.kanban.url,
+      needsInputLabel: cfg.kanban.needsInputLabel,
     },
     nav: cfg.nav,
     home: cfg.home,

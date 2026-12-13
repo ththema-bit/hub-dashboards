@@ -84,7 +84,7 @@ export const KNOWN_AREAS = [
   { area: 'server-check-all', path: '/server', label: 'Server: Jetzt prüfen', group: 'Server' },
   { area: 'server-toggle-charts', path: '/server', label: 'Server: Charts umschalten', group: 'Server' },
   { area: 'server-cron-link', path: '/server', label: 'Server: Agent-Cron öffnen', group: 'Server' },
-  { area: 'server-kanban-link', path: '/server', label: 'Server: Kanban-Board öffnen', group: 'Server' },
+  { area: 'kanban-board-open', path: '/server', label: 'Server: Vibe-Kanban-Board öffnen', group: 'Server' },
 
   // Logs, Erinnerungen, Aion, Nutzung
   { area: 'logs-new', path: '/logs', label: 'Logs: Neuer Log', group: 'Logs' },

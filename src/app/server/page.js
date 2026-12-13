@@ -245,7 +245,7 @@ export default function ServerPage() {
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <Gpu2Switch ops={ops} reload={reloadOps} />
-          <KanbanTile ops={ops} />
+          <KanbanTile />
         </div>
       </section>
     </div>

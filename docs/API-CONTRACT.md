@@ -104,6 +104,20 @@ POST /server-status/check
 → [{ service: "vpn", status: "online" }, { service: "gpu", status: "online", data: [...] }, ...]
 ```
 
+## Vibe Kanban
+```
+GET /api/vk            (?refresh=1 skips the 30 s cache)
+→ { generated, url, stale,
+    counts: { todo, inprogress, inreview, done, cancelled },
+    projects: [{ name, counts: {...} }],
+    needs_input: [{ title, project, status: "review"|"approval"|"failed", updated }],
+    running: [{ title, project, agent, started }],
+    recent_done: [{ title, project, finished }] }   (last 24 h)
+→ 502 { error } when ${HUB_BASE}/<kanban.file> is missing or invalid
+```
+Proxy for a JSON file written by a host-side exporter (every minute). `stale` is true when `generated` is older than 5 min.
+Only titles, project names, status, timestamps and agent names are passed through.
+
 ## Reminders
 ```
 GET /reminders

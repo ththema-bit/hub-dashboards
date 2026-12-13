@@ -31,6 +31,12 @@
     "publicStatusFile": "public-services.json",
     "calendarSubtitle": "CalDAV (Radicale) · Nur lesen · Pflege über Handy / DAVx5"
   },
+  "kanban": {
+    "name": "Vibe Kanban",
+    "url": "http://192.0.2.10:8099",
+    "file": "vk.json",
+    "needsInputLabel": "Wartet auf dich"
+  },
   "hub": {
     "netmap": {},
     "footerHostLabel": "Hub-Host"
@@ -111,7 +117,6 @@
   "ops": {
     "primaryHostLabel": "Server",
     "serverSubtitle": "AI-Node · Server · NAS · jede Minute vom Host geprüft",
-    "kanbanNeedsInputLabel": "Wartet auf Eingabe",
     "gpu2ComfyDesc": "Bilder & Videos (ComfyUI-Workflows)",
     "gpu2WorkerDesc": "Lokales LLM für das Gateway-Modell „worker“",
     "gpu2TurboLabel": "GPU-Turbo",

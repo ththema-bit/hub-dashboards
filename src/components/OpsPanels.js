@@ -131,81 +131,120 @@ export function CronHealth({ ops, compact = false }) {
   );
 }
 
-// B: Kanban
-export function KanbanTile({ ops, compact = false }) {
+// B: Vibe Kanban (Daten: /api/vk, Host-Export jede Minute)
+export function useVk(intervalMs = 60000) {
+  const [vk, setVk] = useState(null);
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch('/api/vk', { cache: 'no-store' });
+      const d = await r.json();
+      setVk(r.ok ? d : { error: d?.error || `HTTP ${r.status}` });
+    } catch (e) {
+      setVk({ error: e?.message || 'Kanban-Feed nicht erreichbar' });
+    }
+  }, []);
+  useEffect(() => { load(); const t = setInterval(load, intervalMs); return () => clearInterval(t); }, [load, intervalMs]);
+  return vk;
+}
+
+const VK_COLS = [
+  ['todo', 'To do', ''],
+  ['inprogress', 'In progress', 'acc'],
+  ['inreview', 'In review', 'warn'],
+  ['done', 'Done', 'up'],
+];
+const VK_REASON = { approval: 'Freigabe offen', failed: 'Fehlgeschlagen', review: 'Review' };
+
+export function KanbanTile({ compact = false }) {
   const site = useSiteConfig();
-  const agentBase = site.urls?.agentDashboardUrl || '';
-  const needsInputLabel = site.ops?.kanbanNeedsInputLabel || 'Wartet auf Eingabe';
+  const vk = useVk();
+  const name = site.kanban?.name || 'Vibe Kanban';
+  const needsInputLabel = site.kanban?.needsInputLabel || 'Wartet auf dich';
+  const boardUrl = site.kanban?.url || '';
 
-  const KST = {
-    blocked: ['Blockiert', 'down'],
-    needs_input: [needsInputLabel, 'down'],
-    triage: ['Triage', 'warn'],
-    running: ['Läuft', 'up'],
-    todo: ['Offen', ''],
-    ready: ['Bereit', ''],
-    done: ['Erledigt', 'up'],
-  };
+  const ok = vk && !vk.error;
+  const counts = (ok && vk.counts) || {};
+  const waiting = (ok && vk.needs_input) || [];
+  const running = (ok && vk.running) || [];
+  const recent = (ok && vk.recent_done) || [];
+  const tone = !vk ? undefined : vk.error ? 'down' : vk.stale ? 'degraded' : waiting.length ? 'warn' : running.length ? 'acc' : 'up';
+  const limit = compact ? 3 : 8;
 
-  const k = ops?.kanban || {};
-  const counts = k.counts || {};
-  const open = k.open || [];
-  const urgent = open.filter(t => ['blocked', 'needs_input', 'triage'].includes(t.status));
-  const tone = !ops ? undefined : urgent.length ? 'down' : open.length ? 'acc' : undefined;
-  const list = compact ? open.slice(0, 5) : open;
+  const Item = ({ led, title, project, tag, time, timeTitle }) => (
+    <li className="py-2">
+      <div className="flex items-center gap-2 text-[14px]">
+        <span className={`lx-led ${led}`} aria-hidden="true" />
+        <span className="truncate flex-1 text-[var(--txt)]" title={title}>{title}</span>
+        {tag && <span className="lx-tag">{tag}</span>}
+        <span className="lx-num text-[12px] text-[var(--dim)] shrink-0 w-20 text-right" title={timeTitle || ''}>{ago(time)}</span>
+      </div>
+      {project && !compact && <div className="text-[12px] text-[var(--dim)] ml-4 mt-1 truncate">{project}</div>}
+    </li>
+  );
+
+  const Section = ({ label, items, render }) => items.length === 0 ? null : (
+    <div className="mt-3">
+      <span className="lx-label mb-1">{label} ({items.length})</span>
+      <ul className="lx-list">{items.slice(0, limit).map(render)}</ul>
+      {items.length > limit && <p className="lx-meta mt-1">+ {items.length - limit} weitere auf dem Board</p>}
+    </div>
+  );
 
   return (
     <div className="lx-block" data-st={tone}>
       <Head
         icon={KanbanSquare}
-        title="Kanban"
-        right={agentBase ? <ExtLink href={`${agentBase}/kanban`} track="server-kanban-link">Board</ExtLink> : null}
+        title={name}
+        right={boardUrl ? <ExtLink href={boardUrl} track="kanban-board-open">Board öffnen</ExtLink> : null}
       />
-      {!ops ? (
+      {!vk ? (
         <p className="text-[13px] text-[var(--dim)]">Status wird geladen …</p>
-      ) : k.error ? (
-        <p className="text-[13px] text-[var(--down)]">{k.error}</p>
+      ) : vk.error ? (
+        <p className="text-[13px] text-[var(--down)]">{name} nicht erreichbar: {vk.error}</p>
       ) : (
         <>
-          {Object.keys(counts).length > 0 && (
-            <div className="flex flex-wrap gap-2 mb-3">
-              {Object.entries(counts).filter(([s]) => s !== 'archived').map(([s, n]) => (
-                <span key={s} className="lx-tag">
-                  <span className={`lx-led ${(KST[s] || [])[1] || ''}`} aria-hidden="true" />
-                  <span>{(KST[s] || [s])[0]} {n}</span>
+          <div className="grid grid-cols-4 gap-3">
+            {VK_COLS.map(([k, label, led]) => (
+              <div key={k} className="lx-stat-item">
+                <div className={`lx-stat-val ${compact ? 'text-[22px]' : 'text-[26px]'}`}>{counts[k] ?? 0}</div>
+                <span className="lx-meta flex items-center gap-1">
+                  <span className={`lx-led ${led}`} aria-hidden="true" />
+                  <span className="truncate">{label}</span>
                 </span>
-              ))}
-              {k.done_24h ? <span className="lx-meta self-center">{k.done_24h} erledigt (24 h)</span> : null}
-            </div>
+              </div>
+            ))}
+          </div>
+          {vk.stale && (
+            <p className="text-[12px] text-[var(--warn)] mt-2">Daten veraltet (Stand {ago(vk.generated)})</p>
           )}
-          {list.length === 0 ? (
-            <p className="text-[13px] text-[var(--dim)]">Nichts offen, nichts blockiert.</p>
-          ) : (
-            <ul className="lx-list">
-              {list.map(t => (
-                <li key={t.id} className="py-2">
-                  <div className="flex items-center gap-2 text-[14px]">
-                    <span className={`lx-led ${(KST[t.status] || [])[1] || ''}`} aria-hidden="true" />
-                    <span className="truncate flex-1 text-[var(--txt)]" title={t.id}>{t.title}</span>
-                    {t.assignee && <span className="lx-tag">{t.assignee}</span>}
-                    <span className="lx-num text-[12px] text-[var(--dim)] shrink-0">
-                      {t.age_h < 48 ? `${Math.round(t.age_h)} h` : `${Math.round(t.age_h / 24)} T`}
-                    </span>
-                  </div>
-                  {(t.block_kind || t.error || (!compact && t.last_comment)) && (
-                    <div
-                      className={`text-[12px] ml-4 mt-1 truncate ${urgent.includes(t) ? 'text-[var(--warn)]' : 'text-[var(--dim)]'}`}
-                      title={t.error || t.last_comment || ''}
-                    >
-                      {(KST[t.status] || [t.status])[0]}{t.block_kind ? ` (${t.block_kind})` : ''}{t.error ? `: ${t.error}` : t.last_comment ? `: ${t.last_comment}` : ''}
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
+          <Section
+            label={needsInputLabel}
+            items={waiting}
+            render={(t, i) => (
+              <Item key={`w${i}`} led={t.status === 'failed' ? 'down' : 'warn'} title={t.title} project={t.project}
+                tag={VK_REASON[t.status] || null} time={t.updated} timeTitle={t.updated} />
+            )}
+          />
+          <Section
+            label="Laufende Agents"
+            items={running}
+            render={(t, i) => (
+              <Item key={`r${i}`} led="acc" title={t.title} project={t.project} tag={t.agent} time={t.started} timeTitle={t.started} />
+            )}
+          />
+          {!compact && (
+            <Section
+              label="Erledigt (24 h)"
+              items={recent}
+              render={(t, i) => (
+                <Item key={`d${i}`} led="up" title={t.title} project={t.project} time={t.finished} timeTitle={t.finished} />
+              )}
+            />
           )}
-          {compact && open.length > list.length && (
-            <p className="lx-meta mt-2">+ {open.length - list.length} weitere auf dem Board</p>
+          {waiting.length === 0 && running.length === 0 && (
+            <p className="text-[13px] text-[var(--dim)] mt-3">
+              Nichts wartet, kein Agent läuft{recent.length ? ` · ${recent.length} erledigt (24 h)` : ''}.
+            </p>
           )}
         </>
       )}

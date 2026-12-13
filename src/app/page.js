@@ -480,7 +480,7 @@ export default function Home() {
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
           <CronHealth ops={ops} compact />
-          <KanbanTile ops={ops} compact />
+          <KanbanTile compact />
           <Gpu2Switch ops={ops} reload={reloadOps} />
         </div>
       </section>

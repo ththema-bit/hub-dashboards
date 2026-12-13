@@ -159,7 +159,7 @@ export default function AiPage() {
           </h2>
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-4">
-          <KanbanTile ops={ops} />
+          <KanbanTile />
           <Gpu2Switch ops={ops} reload={reloadOps} />
         </div>
       </section>
