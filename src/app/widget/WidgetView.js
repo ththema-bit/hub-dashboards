@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RefreshCw, ExternalLink } from 'lucide-react';
+import { RefreshCw, ExternalLink, CheckSquare, RotateCcw } from 'lucide-react';
+import { ItemMenu } from '@/components/ItemMenu';
 import { api, TodoCheck, PRIORITY_LABEL } from '@/components/TodoBits';
 import { compareProjects, compareTodos, projectStats, isOpen, dueInfo } from '@/lib/projects';
 
@@ -26,12 +27,19 @@ function WidgetProject({ name, pct, openCount, hot, todos, compact, busyIds, onT
       )}
       {!compact && next.map(t => {
         const due = dueInfo(t);
+        const done = t.status === 'done';
         return (
-          <div key={t.id} className="wg-todo" data-todo-id={t.id}>
-            <TodoCheck todo={t} onToggle={onToggle} disabled={busyIds.has(t.id)} />
-            <span className="t" title={`${t.title} · ${PRIORITY_LABEL[t.priority] || t.priority}`}>{t.title}</span>
-            {due && <span className="d" data-overdue={due.overdue}>{due.label}</span>}
-          </div>
+          // Einzige vorhandene Aktion: abhaken. Kontextmenü ohne ⋯ (Widget bleibt kompakt)
+          <ItemMenu key={t.id} asChild label={`Aktionen für „${t.title}“`} actions={[{
+            key: 'toggle', label: done ? 'Wieder öffnen' : 'Erledigt', icon: done ? RotateCcw : CheckSquare,
+            disabled: busyIds.has(t.id), onSelect: () => onToggle(t),
+          }]}>
+            <div className="wg-todo" data-todo-id={t.id}>
+              <TodoCheck todo={t} onToggle={onToggle} disabled={busyIds.has(t.id)} />
+              <span className="t" title={`${t.title} · ${PRIORITY_LABEL[t.priority] || t.priority}`}>{t.title}</span>
+              {due && <span className="d" data-overdue={due.overdue}>{due.label}</span>}
+            </div>
+          </ItemMenu>
         );
       })}
       {!compact && rest > 0 && <div className="wg-more">+ {rest} weitere</div>}

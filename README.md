@@ -5,7 +5,8 @@ A self-hosted homelab dashboard built with Next.js (App Router) and SQLite. It b
 ## Features
 
 - **Unified Start Page (`/`)**: Greeting, live service health, today and tomorrow calendar preview, interactive open todos, quick-launch tiles, Docs shortcut, operational panels (cron jobs, Vibe Kanban board, GPU mode switch), compact Prometheus lab summary, GPU VRAM bars, and public endpoint status.
-- **Projects & Todos (`/projects`, `/widget`)**: Project list with automatic progress calculation from todos, inline task creation and completion, priority/status filtering, search, and a frameless compact `/widget` mode for desktop sidebars or app windows.
+- **Projects & Todos (`/projects`, `/widget`)**: Project list with automatic progress calculation from todos, inline task creation, editing and completion, priority/status filtering, search, and a frameless compact `/widget` mode for desktop sidebars or app windows.
+- **Context menus**: Right-click, long-press (touch) or the ⋯ button on projects, todos, goals and events opens the item's actions (status, priority, due date, move, edit, delete with confirmation). See [`docs/CONTEXT-MENU.md`](docs/CONTEXT-MENU.md).
 - **Calendar (`/calendar`)**: Read-only CalDAV JSON view (Agenda, Week, and Month views) with per-calendar color toggles and staleness indicators.
 - **Transcripts / Heard (`/heard`)**: Full-text search (SQLite FTS5) and daily digest viewer for voice transcripts pushed via HTTP API, plus Markdown export.
 - **Services Hub (`/hub`)**: Public tunnel/DNS endpoints alongside LAN service groups with live reachability checks, instant keyboard search (`/`), status filters, and optional allowlisted start/restart controls.
@@ -105,6 +106,7 @@ Configuration is loaded by [`src/lib/siteConfig.js`](src/lib/siteConfig.js) from
 
 - [`docs/API-CONTRACT.md`](docs/API-CONTRACT.md) — Core REST API endpoints
 - [`docs/HEARD-API.md`](docs/HEARD-API.md) — Transcripts (`HeardDay`) ingestion and search API
+- [`docs/CONTEXT-MENU.md`](docs/CONTEXT-MENU.md) — Kontextmenü (Rechtsklick, lange drücken, ⋯) and the `ItemMenu` component
 
 ## License
 

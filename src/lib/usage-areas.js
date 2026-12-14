@@ -31,6 +31,7 @@ export const KNOWN_AREAS = [
   { area: 'home-calendar-link', path: '/', label: 'Heute: Kalender-Link', group: 'Heute' },
   { area: 'home-projects-link', path: '/', label: 'Heute: Projekte-Link', group: 'Heute' },
   { area: 'home-todo-toggle', path: '/', label: 'Heute: Todo abhaken', group: 'Heute' },
+  { area: 'home-todo-menu', path: '/', label: 'Heute: Todo-Menü (⋯)', group: 'Heute' },
   { area: 'home-quick-ai', path: '/', label: 'Schnellzugriff: KI-Zentrale', group: 'Heute' },
   { area: 'home-docs-link', path: '/', label: 'Heute: Docs-Link', group: 'Heute' },
   { area: 'home-lab-link', path: '/', label: 'Heute: Lab-Statuszeile', group: 'Heute' },
@@ -45,6 +46,11 @@ export const KNOWN_AREAS = [
   { area: 'projects-todo-toggle', path: '/projects', label: 'Projekte: Todo abhaken', group: 'Projekte' },
   { area: 'projects-todo-add', path: '/projects', label: 'Projekte: Todo anlegen', group: 'Projekte' },
   { area: 'projects-widget-link', path: '/projects', label: 'Projekte: Widget öffnen', group: 'Projekte' },
+  { area: 'projects-menu', path: '/projects', label: 'Projekte: Projekt-Menü (⋯)', group: 'Projekte' },
+  { area: 'projects-todo-menu', path: '/projects', label: 'Projekte: Todo-Menü (⋯)', group: 'Projekte' },
+
+  // Ziele (/goals)
+  { area: 'goals-menu', path: '/goals', label: 'Ziele: Ziel-Menü (⋯)', group: 'Ziele' },
 
   // Kalender (/calendar)
   { area: 'calendar-view-agenda', path: '/calendar', label: 'Kalender: Ansicht Agenda', group: 'Kalender' },

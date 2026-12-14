@@ -1,10 +1,12 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Pencil, Trash2, FolderOpen } from 'lucide-react';
+import { Pencil, Trash2, FolderOpen, Plus, Minus, Sparkles } from 'lucide-react';
 import { LoadingState, EmptyState, ErrorState } from '@/components/States';
 import { PhIcon } from '@/components/PhosphorIcons';
 import { AskButton } from '@/components/AskButton';
+import { useAssistant } from '@/components/AssistantProvider';
+import { ItemMenu, ItemMenuButton } from '@/components/ItemMenu';
 import { api } from '@/components/TodoBits';
 import {
   GOAL_HORIZONS,
@@ -232,6 +234,7 @@ export default function GoalsPage() {
   const [statusFilter, setStatusFilter] = useState('active');
   const [editing, setEditing] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  const { askAbout, assistantName } = useAssistant();
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setError(null);
@@ -290,6 +293,34 @@ export default function GoalsPage() {
       setBusyId(null);
     }
   };
+
+  const goalAskCtx = (goal) => ({
+    type: 'goal',
+    id: goal.id,
+    title: goal.title,
+    description: goal.why || '',
+    status: `${GOAL_STATUS_LABEL[goal.status] || goal.status} (${goal.progress}%)`,
+    project: (goal.linked_projects || []).map(p => p.name).join(', '),
+    notes: goal.notes || '',
+  });
+
+  // Genau die Aktionen, die die Karte schon hat: Bearbeiten, ±10 %, fragen, Löschen (bisher im Formular)
+  const goalActions = (goal) => [
+    { key: 'edit', label: 'Bearbeiten', icon: Pencil, keepFocus: true, onSelect: () => setEditing(goal.id) },
+    {
+      key: 'plus10', label: 'Fortschritt +10 %', icon: Plus, separatorBefore: true,
+      disabled: busyId === goal.id || goal.progress >= 100, onSelect: () => stepProgress(goal, 10),
+    },
+    {
+      key: 'minus10', label: 'Fortschritt −10 %', icon: Minus,
+      disabled: busyId === goal.id || goal.progress <= 0, onSelect: () => stepProgress(goal, -10),
+    },
+    { key: 'ask', label: `${assistantName} fragen`, icon: Sparkles, separatorBefore: true, onSelect: () => askAbout(goalAskCtx(goal)) },
+    {
+      key: 'delete', label: 'Löschen', icon: Trash2, danger: true, separatorBefore: true, confirmLabel: 'Ziel wirklich löschen?',
+      onSelect: () => deleteGoal(goal),
+    },
+  ];
 
   const filtered = useMemo(() => {
     return (goals || []).filter(g => {
@@ -420,96 +451,80 @@ export default function GoalsPage() {
                         onCancel={() => setEditing(null)}
                       />
                     ) : (
-                      <div>
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <h3 className="text-[17px]">{goal.title}</h3>
-                              <span className="lx-tag acc">{HORIZON_LABEL[goal.horizon] || goal.horizon}</span>
-                              <span className={`lx-tag ${GOAL_STATUS_TAG[goal.status] || ''}`}>
-                                {GOAL_STATUS_LABEL[goal.status] || goal.status}
-                              </span>
+                      <ItemMenu actions={goalActions(goal)} label={`Aktionen für Ziel „${goal.title}“`} asChild>
+                        <div>
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <h3 className="text-[17px]">{goal.title}</h3>
+                                <span className="lx-tag acc">{HORIZON_LABEL[goal.horizon] || goal.horizon}</span>
+                                <span className={`lx-tag ${GOAL_STATUS_TAG[goal.status] || ''}`}>
+                                  {GOAL_STATUS_LABEL[goal.status] || goal.status}
+                                </span>
+                              </div>
+                              {goal.why && (
+                                <p className="text-[14px] text-[var(--txt2)] mt-1.5 mb-0">{goal.why}</p>
+                              )}
                             </div>
-                            {goal.why && (
-                              <p className="text-[14px] text-[var(--txt2)] mt-1.5 mb-0">{goal.why}</p>
-                            )}
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              <AskButton compact context={goalAskCtx(goal)} />
+                              <ItemMenuButton actions={goalActions(goal)} label={`Aktionen für Ziel „${goal.title}“`} track="goals-menu" />
+                            </div>
                           </div>
 
-                          <div className="flex items-center gap-1 shrink-0">
-                            <AskButton
-                              compact
-                              context={{
-                                type: 'goal',
-                                id: goal.id,
-                                title: goal.title,
-                                description: goal.why || '',
-                                status: `${GOAL_STATUS_LABEL[goal.status] || goal.status} (${goal.progress}%)`,
-                                project: (goal.linked_projects || []).map(p => p.name).join(', '),
-                                notes: goal.notes || '',
-                              }}
-                            />
+                          {/* Fortschritt */}
+                          <div className="flex items-center gap-3 mt-4">
                             <button
                               type="button"
-                              className="pj-icon !w-9 !h-9"
-                              onClick={() => setEditing(goal.id)}
-                              aria-label={`Ziel ${goal.title} bearbeiten`}
+                              disabled={busyId === goal.id || goal.progress <= 0}
+                              onClick={() => stepProgress(goal, -10)}
+                              className="lx-btn !min-h-[26px] !px-2 lx-num text-[12px]"
+                              aria-label="Fortschritt minus 10 Prozent"
                             >
-                              <Pencil size={15} strokeWidth={1.6} aria-hidden="true" />
+                              -10
+                            </button>
+                            <div
+                              className={`lx-bar flex-1 ${goal.status === 'achieved' ? 'acc' : ''}`}
+                              role="progressbar"
+                              aria-valuenow={goal.progress}
+                              aria-valuemin={0}
+                              aria-valuemax={100}
+                            >
+                              <i style={{ width: `${goal.progress}%` }} />
+                            </div>
+                            <span className="lx-num text-[13px] text-[var(--txt2)] w-10 text-right">{goal.progress}%</span>
+                            <button
+                              type="button"
+                              disabled={busyId === goal.id || goal.progress >= 100}
+                              onClick={() => stepProgress(goal, 10)}
+                              className="lx-btn !min-h-[26px] !px-2 lx-num text-[12px]"
+                              aria-label="Fortschritt plus 10 Prozent"
+                            >
+                              +10
                             </button>
                           </div>
+
+                          {/* Verknüpfte Projekte */}
+                          {goal.linked_projects?.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-[var(--line)]">
+                              <span className="lx-label mr-1">Projekte</span>
+                              {goal.linked_projects.map(p => (
+                                <Link key={p.id} href="/projects" className="lx-tag hover:text-[var(--acc)]">
+                                  <FolderOpen size={11} strokeWidth={1.6} aria-hidden="true" />
+                                  <span>{p.name}</span>
+                                </Link>
+                              ))}
+                            </div>
+                          )}
+
+                          {goal.notes && (
+                            <p className="text-[13px] text-[var(--dim)] whitespace-pre-wrap mt-3 mb-0 pt-2 border-t border-[var(--line)]">
+                              {goal.notes}
+                            </p>
+                          )}
                         </div>
-
-                        {/* Fortschritt */}
-                        <div className="flex items-center gap-3 mt-4">
-                          <button
-                            type="button"
-                            disabled={busyId === goal.id || goal.progress <= 0}
-                            onClick={() => stepProgress(goal, -10)}
-                            className="lx-btn !min-h-[26px] !px-2 lx-num text-[12px]"
-                            aria-label="Fortschritt minus 10 Prozent"
-                          >
-                            -10
-                          </button>
-                          <div
-                            className={`lx-bar flex-1 ${goal.status === 'achieved' ? 'acc' : ''}`}
-                            role="progressbar"
-                            aria-valuenow={goal.progress}
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                          >
-                            <i style={{ width: `${goal.progress}%` }} />
-                          </div>
-                          <span className="lx-num text-[13px] text-[var(--txt2)] w-10 text-right">{goal.progress}%</span>
-                          <button
-                            type="button"
-                            disabled={busyId === goal.id || goal.progress >= 100}
-                            onClick={() => stepProgress(goal, 10)}
-                            className="lx-btn !min-h-[26px] !px-2 lx-num text-[12px]"
-                            aria-label="Fortschritt plus 10 Prozent"
-                          >
-                            +10
-                          </button>
-                        </div>
-
-                        {/* Verknüpfte Projekte */}
-                        {goal.linked_projects?.length > 0 && (
-                          <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-[var(--line)]">
-                            <span className="lx-label mr-1">Projekte</span>
-                            {goal.linked_projects.map(p => (
-                              <Link key={p.id} href="/projects" className="lx-tag hover:text-[var(--acc)]">
-                                <FolderOpen size={11} strokeWidth={1.6} aria-hidden="true" />
-                                <span>{p.name}</span>
-                              </Link>
-                            ))}
-                          </div>
-                        )}
-
-                        {goal.notes && (
-                          <p className="text-[13px] text-[var(--dim)] whitespace-pre-wrap mt-3 mb-0 pt-2 border-t border-[var(--line)]">
-                            {goal.notes}
-                          </p>
-                        )}
-                      </div>
+                      </ItemMenu>
                     )}
                   </article>
                 ))}

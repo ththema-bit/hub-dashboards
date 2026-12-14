@@ -1,9 +1,11 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, MapPin, RefreshCw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MapPin, RefreshCw, Sparkles } from 'lucide-react';
 import { LoadingState, EmptyState, ErrorState } from '@/components/States';
 import { PhIcon } from '@/components/PhosphorIcons';
 import { AskButton } from '@/components/AskButton';
+import { useAssistant } from '@/components/AssistantProvider';
+import { ItemMenu } from '@/components/ItemMenu';
 import { useSiteConfig } from '@/components/SiteConfigProvider';
 import {
   todayBerlin, addDays, groupEventsByDay, formatEventTime, formatDayHeading,
@@ -17,51 +19,54 @@ function EventRow({ ev, calMap, compact = false }) {
   const color = cal?.color || 'var(--acc)';
   const timeText = formatEventTime(ev);
   const eventId = String(ev.uid || `${ev.start || ''}-${ev.title || 'event'}`).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 64);
+  const { askAbout, assistantName } = useAssistant();
+  const askCtx = {
+    type: 'event',
+    id: eventId,
+    title: ev.title || '(ohne Titel)',
+    when: `${ev.start || ''} (${timeText})`,
+    location: ev.location || '',
+    description: ev.description || '',
+    project: cal?.name || ev.cal || '',
+  };
+  // Einzige vorhandene Aktion pro Termin ist "fragen": Kontextmenü (Rechtsklick / lange drücken), kein ⋯
+  const actions = [{ key: 'ask', label: `${assistantName} fragen`, icon: Sparkles, onSelect: () => askAbout(askCtx) }];
 
   return (
-    <li className={`flex items-start gap-3 ${compact ? 'py-2' : 'py-3'}`}>
-      <span
-        className="w-2 h-2 shrink-0 mt-2"
-        style={{ background: color }}
-        title={cal?.name || ev.cal}
-        aria-hidden="true"
-      />
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-          <span className={`${compact ? 'text-[13px]' : 'text-[15px]'} text-[var(--txt)] font-medium break-words`}>
-            {ev.title || '(ohne Titel)'}
-          </span>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className={`shrink-0 ${ev.allDay ? 'lx-tag acc' : 'lx-num text-[13px] text-[var(--txt2)]'}`}>
-              {timeText}
+    <ItemMenu actions={actions} label={`Aktionen für Termin „${ev.title || '(ohne Titel)'}“`} asChild>
+      <li className={`flex items-start gap-3 ${compact ? 'py-2' : 'py-3'}`}>
+        <span
+          className="w-2 h-2 shrink-0 mt-2"
+          style={{ background: color }}
+          title={cal?.name || ev.cal}
+          aria-hidden="true"
+        />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+            <span className={`${compact ? 'text-[13px]' : 'text-[15px]'} text-[var(--txt)] font-medium break-words`}>
+              {ev.title || '(ohne Titel)'}
             </span>
-            <AskButton
-              compact
-              context={{
-                type: 'event',
-                id: eventId,
-                title: ev.title || '(ohne Titel)',
-                when: `${ev.start || ''} (${timeText})`,
-                location: ev.location || '',
-                description: ev.description || '',
-                project: cal?.name || ev.cal || '',
-              }}
-            />
-          </div>
-        </div>
-        {(ev.location || (!compact && cal?.name)) && (
-          <div className="lx-meta flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
-            {ev.location && (
-              <span className="inline-flex items-center gap-1 truncate max-w-full">
-                <MapPin size={12} strokeWidth={1.6} className="shrink-0" aria-hidden="true" />
-                <span className="truncate">{ev.location}</span>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className={`shrink-0 ${ev.allDay ? 'lx-tag acc' : 'lx-num text-[13px] text-[var(--txt2)]'}`}>
+                {timeText}
               </span>
-            )}
-            {!compact && cal?.name && <span className="truncate">{cal.name}</span>}
+              <AskButton compact context={askCtx} />
+            </div>
           </div>
-        )}
-      </div>
-    </li>
+          {(ev.location || (!compact && cal?.name)) && (
+            <div className="lx-meta flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
+              {ev.location && (
+                <span className="inline-flex items-center gap-1 truncate max-w-full">
+                  <MapPin size={12} strokeWidth={1.6} className="shrink-0" aria-hidden="true" />
+                  <span className="truncate">{ev.location}</span>
+                </span>
+              )}
+              {!compact && cal?.name && <span className="truncate">{cal.name}</span>}
+            </div>
+          )}
+        </div>
+      </li>
+    </ItemMenu>
   );
 }
 

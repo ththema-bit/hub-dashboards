@@ -1,5 +1,16 @@
 # UI Changes Log
 
+## 2026-12-14 · Kontextmenü: Rechtsklick, lange drücken oder ⋯
+
+Projekte und Todos ließen sich am Handy kaum bearbeiten, ein Kontextmenü fehlte. Jetzt hat jeder Eintrag mit Aktionen ein Menü
+(Rechtsklick, Long-Press 0,7 s oder ⋯-Button), Details in [`CONTEXT-MENU.md`](CONTEXT-MENU.md).
+- **Neu:** `src/components/ItemMenu.js` (`ItemMenu`, `ItemMenuButton`, Helfer `copyText`, `dueShortcuts`) auf Basis von
+  `@radix-ui/react-context-menu` und `@radix-ui/react-dropdown-menu`; Styles `lx-menu*` in `globals.css`
+- **Neu:** Todo-Titel und -Beschreibung bearbeiten (Menü „Bearbeiten“ oder Knopf im aufgeklappten Todo; API konnte das schon)
+- **Geändert:** `/projects` (Projekt-Karte: ⋯ ersetzt den Stift; Todo-Zeile: ⋯ ersetzt den Pfeil), `/` (offene Todos, Termine),
+  `/goals` (⋯ ersetzt den Stift), `/calendar` (Termine), `/widget` (Todos)
+- **Tracking:** neue Bereiche `projects-menu`, `projects-todo-menu`, `home-todo-menu`, `goals-menu`
+
 ## 2026-12-13 · Kanban-Kachel zeigt Vibe Kanban
 
 Die Kanban-Kachel auf `/`, `/ai` und `/server` zeigt jetzt Vibe Kanban statt des Agent-Kanbans aus `/api/ops` (`ops.kanban` wird ignoriert).

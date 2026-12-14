@@ -1160,6 +1160,74 @@
   @media (hover: none) {
     .wg-todo .pj-check { width: 44px; height: 44px; }
   }
+
+  /* ── Kontextmenü (ItemMenu: Rechtsklick, lange drücken, ⋯) ─────────────────────────────── */
+  .lx-menu {
+    z-index: 200; /* über AssistantPanel (70), Chat-Menü (90), Sheets (60) */
+    min-width: 200px;
+    max-width: min(320px, calc(100vw - 16px));
+    max-height: min(70vh, var(--radix-context-menu-content-available-height, 70vh), var(--radix-dropdown-menu-content-available-height, 70vh));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--n3);
+    border: 1px solid var(--line2);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.35);
+    padding: var(--sp1) 0;
+    color: var(--txt);
+    font: 400 14px/1.3 var(--f-sans);
+    outline: none;
+  }
+  .lx-menu-item {
+    display: flex;
+    align-items: center;
+    gap: var(--sp2);
+    min-height: 34px;
+    padding: 0 var(--sp3) 0 var(--sp2);
+    cursor: pointer;
+    user-select: none;
+    outline: none;
+    color: var(--txt);
+  }
+  .lx-menu-item[data-highlighted],
+  .lx-menu-item[data-state="open"] { background: var(--raise); }
+  .lx-menu-item[data-disabled] { color: var(--n8); cursor: default; }
+  .lx-menu-item[data-danger="true"] { color: var(--down); }
+  .lx-menu-item[data-armed="true"] { background: var(--down-tint); font-weight: 600; }
+  .lx-menu-item[data-armed="true"][data-highlighted] { background: var(--down); color: var(--on-acc); }
+  .lx-menu-ico {
+    width: 18px;
+    flex: 0 0 18px;
+    display: grid;
+    place-items: center;
+    color: var(--txt2);
+  }
+  .lx-menu-item[data-danger="true"] .lx-menu-ico { color: inherit; }
+  .lx-menu-item[aria-checked="true"] .lx-menu-ico { color: var(--acc2); }
+  .lx-menu-txt { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 6px 0; }
+  .lx-menu-end { color: var(--dim); display: grid; place-items: center; margin-left: var(--sp2); }
+  .lx-menu-sep { height: 1px; background: var(--line); margin: var(--sp1) 0; }
+  .lx-menu-inline { background: var(--n2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .lx-menu-inline .lx-menu-item { padding-left: calc(var(--sp2) + 18px); }
+  @media (pointer: coarse) {
+    .lx-menu-item { min-height: 44px; }
+    /* Lange drücken: keine Textmarkierung, kein Browser-Menü (Desktop behält Textauswahl) */
+    .lx-menu-trigger, [data-lx-menu-trigger] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    .lx-menu-trigger :is(input, textarea, [contenteditable]),
+    [data-lx-menu-trigger] :is(input, textarea, [contenteditable]) { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+  }
+  .lx-menu-btn {
+    width: 44px;
+    height: 44px;
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    background: transparent;
+    border: 0;
+    color: var(--txt2);
+    cursor: pointer;
+    transition: background-color 120ms linear, color 120ms linear;
+  }
+  .lx-menu-btn:hover, .lx-menu-btn[data-state="open"] { background: var(--raise); color: var(--txt); }
 }
 
 /* ── Rückfall ohne corner-shape: Fasen per clip-path ──────────────────────────────────────── */

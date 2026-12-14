@@ -4,11 +4,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   RefreshCw, Search, MessageSquare, Code2, Play, Bot, Download, MapPin, Globe, Activity, BookMarked, Server, FolderOpen, Terminal, Target,
+  CheckSquare, RotateCcw, Sparkles,
 } from 'lucide-react';
 import { LoadingState, ErrorState } from '@/components/States';
 import { useOps, CronHealth, KanbanTile, Gpu2Switch } from '@/components/OpsPanels';
 import { PhIcon } from '@/components/PhosphorIcons';
 import { AskButton } from '@/components/AskButton';
+import { useAssistant } from '@/components/AssistantProvider';
+import { ItemMenu, ItemMenuButton } from '@/components/ItemMenu';
 import { api, TodoCheck, PRIORITY_LABEL, PRIORITY_BADGE } from '@/components/TodoBits';
 import { useSiteConfig } from '@/components/SiteConfigProvider';
 import { todayBerlin, addDays, groupEventsByDay, formatEventTime } from '@/lib/calendar';
@@ -40,6 +43,7 @@ const ledOf = s => (s === 'online' ? 'up' : s === 'offline' ? 'down' : s === 'de
 
 export default function Home() {
   const router = useRouter();
+  const { askAbout, assistantName } = useAssistant();
   const site = useSiteConfig();
   const [data, setData] = useState(null);
   const [status, setStatus] = useState([]);
@@ -234,38 +238,41 @@ export default function Home() {
               <p className="text-[14px] text-[var(--dim)] py-2">Heute und morgen stehen keine Termine an.</p>
             ) : (
               <ul className="lx-list">
-                {upcomingCal.map(({ ev, dayLabel }, idx) => (
-                  <li key={`${ev.uid || ev.title}-${dayLabel}-${idx}`} className="py-2.5 flex items-center gap-3 min-h-[44px]">
-                    <span
-                      className="w-2 h-2 shrink-0"
-                      style={{ background: calMap.get(ev.cal)?.color || 'var(--acc)' }}
-                      aria-hidden="true"
-                    />
-                    <span className={`lx-tag shrink-0 ${dayLabel === 'Heute' ? 'acc' : ''}`}>{dayLabel}</span>
-                    <div className="min-w-0 flex-1">
-                      <span className="block text-[14px] text-[var(--txt)] truncate">{ev.title || '(ohne Titel)'}</span>
-                      {ev.location && (
-                        <span className="lx-meta inline-flex items-center gap-1 max-w-full truncate">
-                          <MapPin size={11} strokeWidth={1.6} className="shrink-0" aria-hidden="true" />
-                          <span className="truncate">{ev.location}</span>
-                        </span>
-                      )}
-                    </div>
-                    <span className="lx-num text-[13px] text-[var(--txt2)] shrink-0">{formatEventTime(ev)}</span>
-                    <AskButton
-                      compact
-                      context={{
-                        type: 'event',
-                        id: String(ev.uid || `${ev.start || ''}-${ev.title || 'event'}`).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 64),
-                        title: ev.title || '(ohne Titel)',
-                        when: `${dayLabel}, ${formatEventTime(ev)}`,
-                        location: ev.location || '',
-                        description: ev.description || '',
-                        project: calMap.get(ev.cal)?.name || ev.cal || '',
-                      }}
-                    />
-                  </li>
-                ))}
+                {upcomingCal.map(({ ev, dayLabel }, idx) => {
+                  const evCtx = {
+                    type: 'event',
+                    id: String(ev.uid || `${ev.start || ''}-${ev.title || 'event'}`).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 64),
+                    title: ev.title || '(ohne Titel)',
+                    when: `${dayLabel}, ${formatEventTime(ev)}`,
+                    location: ev.location || '',
+                    description: ev.description || '',
+                    project: calMap.get(ev.cal)?.name || ev.cal || '',
+                  };
+                  return (
+                    <ItemMenu key={`${ev.uid || ev.title}-${dayLabel}-${idx}`} asChild label={`Aktionen für Termin „${ev.title || '(ohne Titel)'}“`}
+                      actions={[{ key: 'ask', label: `${assistantName} fragen`, icon: Sparkles, onSelect: () => askAbout(evCtx) }]}>
+                      <li className="py-2.5 flex items-center gap-3 min-h-[44px]">
+                        <span
+                          className="w-2 h-2 shrink-0"
+                          style={{ background: calMap.get(ev.cal)?.color || 'var(--acc)' }}
+                          aria-hidden="true"
+                        />
+                        <span className={`lx-tag shrink-0 ${dayLabel === 'Heute' ? 'acc' : ''}`}>{dayLabel}</span>
+                        <div className="min-w-0 flex-1">
+                          <span className="block text-[14px] text-[var(--txt)] truncate">{ev.title || '(ohne Titel)'}</span>
+                          {ev.location && (
+                            <span className="lx-meta inline-flex items-center gap-1 max-w-full truncate">
+                              <MapPin size={11} strokeWidth={1.6} className="shrink-0" aria-hidden="true" />
+                              <span className="truncate">{ev.location}</span>
+                            </span>
+                          )}
+                        </div>
+                        <span className="lx-num text-[13px] text-[var(--txt2)] shrink-0">{formatEventTime(ev)}</span>
+                        <AskButton compact context={evCtx} />
+                      </li>
+                    </ItemMenu>
+                  );
+                })}
               </ul>
             )}
           </div>
@@ -289,36 +296,45 @@ export default function Home() {
                 {todos.map(t => {
                   const due = dueInfo(t);
                   const done = t.status === 'done';
+                  const askCtx = {
+                    type: 'todo',
+                    id: t.id,
+                    title: t.title,
+                    description: t.description || '',
+                    priority: PRIORITY_LABEL[t.priority] || t.priority,
+                    status: t.status,
+                    due: t.due_date || '',
+                  };
+                  const menuLabel = `Aktionen für „${t.title}“`;
+                  const actions = [
+                    {
+                      key: 'toggle', label: done ? 'Wieder öffnen' : 'Erledigt', icon: done ? RotateCcw : CheckSquare,
+                      disabled: busyTodo.has(t.id), onSelect: () => toggleTodo(t),
+                    },
+                    { key: 'open', label: 'In Projekten öffnen', icon: FolderOpen, onSelect: () => router.push('/projects') },
+                    { key: 'ask', label: `${assistantName} fragen`, icon: Sparkles, onSelect: () => askAbout(askCtx) },
+                  ];
                   return (
-                    <li key={t.id} data-track="home-todo-toggle" className="flex items-center gap-1 py-1 min-h-[44px]">
-                      <TodoCheck todo={t} onToggle={toggleTodo} disabled={busyTodo.has(t.id)} />
-                      <Link href="/projects" className="min-w-0 flex-1 py-1">
-                        <span className={`block text-[14px] truncate ${done ? 'line-through text-[var(--dim)]' : 'text-[var(--txt)]'}`}>
-                          {t.title}
+                    <ItemMenu key={t.id} actions={actions} label={menuLabel} asChild>
+                      <li data-track="home-todo-toggle" className="flex items-center gap-1 py-1 min-h-[44px]">
+                        <TodoCheck todo={t} onToggle={toggleTodo} disabled={busyTodo.has(t.id)} />
+                        <Link href="/projects" className="min-w-0 flex-1 py-1">
+                          <span className={`block text-[14px] truncate ${done ? 'line-through text-[var(--dim)]' : 'text-[var(--txt)]'}`}>
+                            {t.title}
+                          </span>
+                        </Link>
+                        {due && (
+                          <span className={`lx-num text-[12px] shrink-0 mr-2 ${due.overdue ? 'text-[var(--down)]' : due.today ? 'text-[var(--warn)]' : 'text-[var(--dim)]'}`}>
+                            {due.label}
+                          </span>
+                        )}
+                        <span className={`lx-tag shrink-0 ${PRIORITY_BADGE[t.priority] || ''}`}>
+                          {PRIORITY_LABEL[t.priority] || t.priority}
                         </span>
-                      </Link>
-                      {due && (
-                        <span className={`lx-num text-[12px] shrink-0 mr-2 ${due.overdue ? 'text-[var(--down)]' : due.today ? 'text-[var(--warn)]' : 'text-[var(--dim)]'}`}>
-                          {due.label}
-                        </span>
-                      )}
-                      <span className={`lx-tag shrink-0 ${PRIORITY_BADGE[t.priority] || ''}`}>
-                        {PRIORITY_LABEL[t.priority] || t.priority}
-                      </span>
-                      <AskButton
-                        compact
-                        className="ml-1"
-                        context={{
-                          type: 'todo',
-                          id: t.id,
-                          title: t.title,
-                          description: t.description || '',
-                          priority: PRIORITY_LABEL[t.priority] || t.priority,
-                          status: t.status,
-                          due: t.due_date || '',
-                        }}
-                      />
-                    </li>
+                        <AskButton compact className="ml-1" context={askCtx} />
+                        <ItemMenuButton actions={actions} label={menuLabel} track="home-todo-menu" />
+                      </li>
+                    </ItemMenu>
                   );
                 })}
               </ul>
