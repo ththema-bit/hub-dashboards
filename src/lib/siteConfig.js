@@ -93,6 +93,20 @@ const DEFAULTS = {
     },
     knownIpNames: {},
   },
+  pc: {
+    name: 'Desktop-PC',
+    promHost: 'desktop-pc',
+    promJob: '',
+    hwJob: '',
+    thresholds: {
+      cpuTempWarn: 85,
+      cpuTempCrit: 92,
+      gpuHotspotWarn: 90,
+      gpuHotspotCrit: 100,
+      ssdTempWarn: 65,
+      diskFreePctWarn: 10,
+    },
+  },
 };
 
 function isPlainObject(v) {
@@ -171,6 +185,27 @@ function normalizeConfig(raw) {
     allowOsmTiles: Boolean(merged.collect?.allowOsmTiles),
     places: Array.isArray(merged.collect?.places) ? merged.collect.places : [],
   };
+  const winHost = (Array.isArray(merged.lab?.hosts) ? merged.lab.hosts : []).find((h) => h.type === 'windows');
+  const rawPc = raw?.pc || {};
+  const pcPromHost = String(rawPc.promHost || winHost?.promHost || winHost?.id || merged.pc?.promHost || 'desktop-pc').trim();
+  const pcName = String(rawPc.name || winHost?.name || merged.pc?.name || 'Desktop-PC').trim() || 'Desktop-PC';
+  const pcPromJob = String(rawPc.promJob || winHost?.promJob || pcPromHost).trim();
+  const pcHwJob = String(rawPc.hwJob || `${pcPromHost}_hw`).trim();
+  const pcThresholds = {
+    cpuTempWarn: Number(merged.pc?.thresholds?.cpuTempWarn) || 85,
+    cpuTempCrit: Number(merged.pc?.thresholds?.cpuTempCrit) || 92,
+    gpuHotspotWarn: Number(merged.pc?.thresholds?.gpuHotspotWarn) || 90,
+    gpuHotspotCrit: Number(merged.pc?.thresholds?.gpuHotspotCrit) || 100,
+    ssdTempWarn: Number(merged.pc?.thresholds?.ssdTempWarn) || 65,
+    diskFreePctWarn: Number(merged.pc?.thresholds?.diskFreePctWarn) || 10,
+  };
+  merged.pc = {
+    name: pcName,
+    promHost: pcPromHost,
+    promJob: pcPromJob,
+    hwJob: pcHwJob,
+    thresholds: pcThresholds,
+  };
   return merged;
 }
 
@@ -244,6 +279,10 @@ export function getPublicSiteConfig() {
         type: h.type,
         optional: !!h.optional,
       })),
+    },
+    pc: {
+      name: cfg.pc.name,
+      thresholds: cfg.pc.thresholds,
     },
   };
 }

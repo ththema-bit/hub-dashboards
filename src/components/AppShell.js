@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  Home, FolderOpen, Calendar, Mic, LayoutGrid, Bot, Server, Activity, BookOpen, BookMarked, Bell, MoreHorizontal, ExternalLink, BarChart3, Target, Compass, Sparkles,
+  Home, FolderOpen, Calendar, Mic, LayoutGrid, Bot, Server, Activity, Monitor, BookOpen, BookMarked, Bell, MoreHorizontal, ExternalLink, BarChart3, Target, Compass, Sparkles,
 } from 'lucide-react';
 import { PhIcon } from '@/components/PhosphorIcons';
 import { UsageTracker } from '@/components/UsageTracker';
@@ -11,7 +11,7 @@ import { SiteConfigProvider, useSiteConfig } from '@/components/SiteConfigProvid
 import { AssistantProvider, useAssistant } from '@/components/AssistantProvider';
 import { AssistantPanel } from '@/components/AssistantPanel';
 
-const SYSTEM_PATHS = ['/lab', '/usage', '/server', '/logs', '/reminders'];
+const SYSTEM_PATHS = ['/lab', '/pc', '/usage', '/server', '/logs', '/reminders'];
 
 function buildDesktopNav(site) {
   return [
@@ -44,6 +44,7 @@ function buildMoreItems(site) {
     { href: '/hub', label: 'Dienste', meta: site.nav?.hubMeta || 'Öffentliche & LAN-Dienste', icon: LayoutGrid, track: 'nav-hub' },
     { href: '/docs', label: site.nav?.docsLabel || 'Docs', meta: site.nav?.docsMeta || 'Lab-Doku & Bibliothek', icon: BookMarked, track: 'nav-docs' },
     { href: '/lab', label: 'Lab', meta: 'CPU, RAM, GPU, Netzwerk & Verlauf', icon: Activity, track: 'subnav-lab' },
+    { href: '/pc', label: 'PC', meta: 'CPU, GPU, RAM, SSDs, Netz & Lüfter', icon: Monitor, track: 'subnav-pc' },
     { href: '/usage', label: 'Nutzung', meta: 'Flächen-Klicks & Dienst-Traffic', icon: BarChart3, track: 'subnav-usage' },
     { href: '/ai', label: 'KI-Zentrale', meta: site.nav?.aiMeta || 'Agents, Tools & GPU', icon: Bot, track: 'nav-ai' },
     { href: '/server', label: 'Server', meta: 'Status, GPUs, Cron & Speicher', icon: Server, track: 'subnav-server' },

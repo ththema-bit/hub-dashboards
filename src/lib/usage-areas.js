@@ -20,6 +20,7 @@ export const KNOWN_AREAS = [
 
   // System Subnav
   { area: 'subnav-lab', path: '/lab', label: 'System-Tab: Lab', group: 'System' },
+  { area: 'subnav-pc', path: '/pc', label: 'System-Tab: PC', group: 'System' },
   { area: 'subnav-usage', path: '/usage', label: 'System-Tab: Nutzung', group: 'System' },
   { area: 'subnav-server', path: '/server', label: 'System-Tab: Server', group: 'System' },
   { area: 'subnav-logs', path: '/logs', label: 'System-Tab: Logs', group: 'System' },
@@ -35,6 +36,7 @@ export const KNOWN_AREAS = [
   { area: 'home-quick-ai', path: '/', label: 'Schnellzugriff: KI-Zentrale', group: 'Heute' },
   { area: 'home-docs-link', path: '/', label: 'Heute: Docs-Link', group: 'Heute' },
   { area: 'home-lab-link', path: '/', label: 'Heute: Lab-Statuszeile', group: 'Heute' },
+  { area: 'home-pc-link', path: '/', label: 'Heute: PC-Statuszeile', group: 'Heute' },
   { area: 'home-lyxbar-link', path: '/', label: 'Heute: Öffentliche Dienste', group: 'Heute' },
   { area: 'home-server-link', path: '/', label: 'Heute: Server-Link', group: 'Heute' },
 
@@ -85,6 +87,12 @@ export const KNOWN_AREAS = [
   { area: 'lab-range-select', path: '/lab', label: 'Lab: Zeitraum wählen', group: 'Lab' },
   { area: 'lab-metric-select', path: '/lab', label: 'Lab: Metrik wählen', group: 'Lab' },
   { area: 'lab-device-chart', path: '/lab', label: 'Lab: Geräte-Verlauf öffnen', group: 'Lab' },
+  { area: 'lab-pc-link', path: '/lab', label: 'Lab: PC-Telemetrie öffnen', group: 'Lab' },
+
+  // PC (/pc)
+  { area: 'pc-refresh', path: '/pc', label: 'PC: Aktualisieren', group: 'PC' },
+  { area: 'pc-range-select', path: '/pc', label: 'PC: Zeitraum wählen', group: 'PC' },
+  { area: 'pc-cores-toggle', path: '/pc', label: 'PC: CPU-Kerne aufklappen', group: 'PC' },
 
   // Server (/server)
   { area: 'server-check-all', path: '/server', label: 'Server: Jetzt prüfen', group: 'Server' },

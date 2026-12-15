@@ -91,8 +91,8 @@ export function LabSparkline({ data, color = 'acc2', unit = '', label = 'Verlauf
   );
 }
 
-// Großer Detail-Verlaufsgraph (1h / 24h / 7d) im Lyx-2-Stil
-export function LabDetailChart({ data, loading, error, range, warnThreshold }) {
+// Großer Detail-Verlaufsgraph (1h / 6h / 24h / 7d) im Lyx-2-Stil
+export function LabDetailChart({ data, loading, error, range, warnThreshold, critThreshold, height = 240 }) {
   if (error) {
     return (
       <div className="py-10 text-center text-[14px] text-[var(--down)]">
@@ -146,13 +146,19 @@ export function LabDetailChart({ data, loading, error, range, warnThreshold }) {
         {warnThreshold != null && (
           <span className="inline-flex items-center gap-1.5 text-[var(--warn)] text-[12px] ml-auto">
             <span className="inline-block w-3 h-[1px] border-t border-dashed border-[var(--warn)]" aria-hidden="true" />
-            <span className="lx-num">Schwelle {warnThreshold} {unit}</span>
+            <span className="lx-num">Warn {warnThreshold} {unit}</span>
+          </span>
+        )}
+        {critThreshold != null && (
+          <span className={`inline-flex items-center gap-1.5 text-[var(--down)] text-[12px] ${warnThreshold == null ? 'ml-auto' : ''}`}>
+            <span className="inline-block w-3 h-[1px] border-t border-dashed border-[var(--down)]" aria-hidden="true" />
+            <span className="lx-num">Krit {critThreshold} {unit}</span>
           </span>
         )}
       </div>
 
       {/* Chart */}
-      <div className="w-full" style={{ height: 240 }}>
+      <div className="w-full" style={{ height }}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={points} margin={{ top: 8, right: 8, bottom: 4, left: 0 }}>
             <XAxis
@@ -186,6 +192,14 @@ export function LabDetailChart({ data, loading, error, range, warnThreshold }) {
               <ReferenceLine
                 y={warnThreshold}
                 stroke="#e3a65f"
+                strokeDasharray="4 4"
+                strokeWidth={1}
+              />
+            )}
+            {critThreshold != null && (
+              <ReferenceLine
+                y={critThreshold}
+                stroke="#ef6f5f"
                 strokeDasharray="4 4"
                 strokeWidth={1}
               />

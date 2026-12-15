@@ -73,6 +73,10 @@ function metricsForHostType(type) {
       return [
         { key: 'cpu', label: 'CPU' },
         { key: 'ram', label: 'RAM' },
+        { key: 'temp', label: 'CPU Temp' },
+        { key: 'gpu_temp', label: 'GPU Temp' },
+        { key: 'gpu_util', label: 'GPU Last' },
+        { key: 'power', label: 'Watt' },
       ];
     default:
       return [
@@ -467,6 +471,13 @@ export async function getLabSnapshot({ bypassCache = false } = {}) {
     winDiskFreeRows,
     winNetRxRows,
     winNetTxRows,
+    winOhmCpuTempRows,
+    winOhmCpuPowerRows,
+    winOhmCpuLoadRows,
+    winOhmGpuTempRows,
+    winOhmGpuLoadRows,
+    winOhmGpuPowerRows,
+    winOhmGpuBytesRows,
     sparkCpuRows,
     sparkGpuTempRows,
     sparkGpuUtilRows,
@@ -511,18 +522,25 @@ export async function getLabSnapshot({ bypassCache = false } = {}) {
     safeQ(routerPromHost ? `topk(8, sum by (src) (node_nat_traffic{host="${routerPromHost}",src=~"${escPromLabel(router.natSrcRegex)}"}))` : null),
     safeQ(routerPromHost ? `{__name__=~"(dnsmasq|adblock|unbound)_.*",host="${routerPromHost}"}` : null),
     safeQ(winPromHost ? `time() - (windows_system_boot_time_timestamp{host="${winPromHost}"} or windows_system_system_up_time{host="${winPromHost}"})` : null),
-    safeQ(winPromHost ? `100 - (avg by (host) (rate(windows_cpu_time_total{mode="idle",host="${winPromHost}"}[2m])) * 100)` : null),
+    safeQ(winPromHost ? `100 - (avg by (host) (rate(windows_cpu_time_seconds_total{mode="idle",host="${winPromHost}"}[2m])) * 100) or 100 - (avg by (host) (rate(windows_cpu_time_total{mode="idle",host="${winPromHost}"}[2m])) * 100)` : null),
     safeQ(winPromHost ? `windows_memory_physical_total_bytes{host="${winPromHost}"} or windows_cs_physical_memory_bytes{host="${winPromHost}"}` : null),
     safeQ(winPromHost ? `windows_memory_available_bytes{host="${winPromHost}"} or windows_os_physical_memory_free_bytes{host="${winPromHost}"}` : null),
     safeQ(winPromHost ? `windows_logical_disk_size_bytes{host="${winPromHost}",volume!~"HarddiskVolume.*"}` : null),
     safeQ(winPromHost ? `windows_logical_disk_free_bytes{host="${winPromHost}",volume!~"HarddiskVolume.*"}` : null),
     safeQ(winPromHost ? `sum by (host) (rate(windows_net_bytes_received_total{host="${winPromHost}"}[2m])) * 8` : null),
     safeQ(winPromHost ? `sum by (host) (rate(windows_net_bytes_sent_total{host="${winPromHost}"}[2m])) * 8` : null),
+    safeQ(winPromHost ? `ohm_cpu_celsius{host="${winPromHost}"}` : null),
+    safeQ(winPromHost ? `ohm_cpu_watts{host="${winPromHost}",sensor=~"Package|CPU Package"}` : null),
+    safeQ(winPromHost ? `ohm_cpu_load_percent{host="${winPromHost}",sensor="CPU Total"}` : null),
+    safeQ(winPromHost ? `{__name__=~"ohm_gpu(nvidia|amd|intel)_celsius",host="${winPromHost}"}` : null),
+    safeQ(winPromHost ? `{__name__=~"ohm_gpu(nvidia|amd|intel)_load_percent",host="${winPromHost}",sensor=~"GPU Core|D3D 3D"}` : null),
+    safeQ(winPromHost ? `{__name__=~"ohm_gpu(nvidia|amd|intel)_watts",host="${winPromHost}",sensor=~"GPU Package|GPU Total|.*Package.*"}` : null),
+    safeQ(winPromHost ? `{__name__=~"ohm_gpu(nvidia|amd|intel)_bytes",host="${winPromHost}",sensor=~"GPU Memory Used|GPU Memory Total"}` : null),
     safeR('100 - (avg by (host) (rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100)'),
     safeR(gpuPromHost ? `max(nvidia_smi_temperature_gpu{host="${gpuPromHost}"})` : null),
     safeR(gpuPromHost ? `avg(nvidia_smi_utilization_gpu_ratio{host="${gpuPromHost}"}) * 100` : null),
     safeR(routerPromHost && wanDevRegex ? `sum(rate(node_network_receive_bytes_total{host="${routerPromHost}",device=~"${wanDevRegex}"}[2m]) + rate(node_network_transmit_bytes_total{host="${routerPromHost}",device=~"${wanDevRegex}"}[2m])) * 8 / 1e6` : null),
-    safeR(winPromHost ? `100 - (avg(rate(windows_cpu_time_total{mode="idle",host="${winPromHost}"}[2m])) * 100)` : null),
+    safeR(winPromHost ? `max(ohm_cpu_load_percent{host="${winPromHost}",sensor="CPU Total"}) or (100 - (avg(rate(windows_cpu_time_seconds_total{mode="idle",host="${winPromHost}"}[2m])) * 100)) or (100 - (avg(rate(windows_cpu_time_total{mode="idle",host="${winPromHost}"}[2m])) * 100))` : null),
   ]);
 
   const upByJob = new Map();
@@ -674,7 +692,8 @@ export async function getLabSnapshot({ bypassCache = false } = {}) {
     }
 
     if (h.type === 'windows') {
-      const pcUp = upByJob.get(pJob) === true;
+      const hwJob = h.hwJob || `${pHost}_hw`;
+      const pcUp = upByJob.get(pJob) === true || upByJob.get(hwJob) === true;
       const winTotal = winMemTotalRows[0] ? numVal(winMemTotalRows[0]) : null;
       const winAvail = winMemAvailRows[0] ? numVal(winMemAvailRows[0]) : null;
       const pcRam =
@@ -687,18 +706,97 @@ export async function getLabSnapshot({ bypassCache = false } = {}) {
             }
           : null;
 
+      const pickBySensor = (rows, matchers) => {
+        for (const m of matchers) {
+          const hit = rows.find((r) => {
+            const s = r.metric?.sensor || '';
+            return typeof m === 'string' ? s === m : m.test(s);
+          });
+          if (hit) {
+            const v = numVal(hit);
+            if (v != null) return { value: v, row: hit };
+          }
+        }
+        return null;
+      };
+
+      const pcCpuTempRow = pickBySensor(winOhmCpuTempRows, ['Core (Tctl/Tdie)', 'CPU Package', 'Package', /tctl|tdie/i]);
+      const pcCpuTempC = pcUp
+        ? pcCpuTempRow
+          ? round(pcCpuTempRow.value, 1)
+          : winOhmCpuTempRows.length
+            ? round(Math.max(...winOhmCpuTempRows.map(numVal).filter((v) => v != null)), 1)
+            : null
+        : null;
+      const pcCpuPowerW = pcUp && winOhmCpuPowerRows[0] ? round(numVal(winOhmCpuPowerRows[0]), 1) : null;
+      const pcCpuLoadOhm = winOhmCpuLoadRows[0] ? numVal(winOhmCpuLoadRows[0]) : null;
+      const pcCpuLoadWin = winCpuRows[0] ? numVal(winCpuRows[0]) : null;
+      const pcCpuPct = pcUp ? round(pcCpuLoadOhm ?? pcCpuLoadWin, 1) : null;
+
+      const pcGpuName =
+        winOhmGpuTempRows[0]?.metric?.hardware ||
+        winOhmGpuLoadRows[0]?.metric?.hardware ||
+        winOhmGpuPowerRows[0]?.metric?.hardware ||
+        null;
+      const pcGpuTempRow = pickBySensor(winOhmGpuTempRows, ['GPU Core', 'GPU Temperature']);
+      const pcGpuHotspotRow = pickBySensor(winOhmGpuTempRows, ['GPU Hot Spot', /hot\s*spot/i]);
+      const pcGpuLoadRow = pickBySensor(winOhmGpuLoadRows, ['GPU Core', 'D3D 3D']);
+      const pcGpuPowerW = pcUp && winOhmGpuPowerRows[0] ? round(numVal(winOhmGpuPowerRows[0]), 1) : null;
+      const pcVramUsedRow = pickBySensor(winOhmGpuBytesRows, ['GPU Memory Used']);
+      const pcVramTotalRow = pickBySensor(winOhmGpuBytesRows, ['GPU Memory Total']);
+      const pcVramPct =
+        pcVramUsedRow && pcVramTotalRow && pcVramTotalRow.value > 0
+          ? round((pcVramUsedRow.value / pcVramTotalRow.value) * 100, 1)
+          : null;
+      const pcGpuTempC = pcUp && pcGpuTempRow ? round(pcGpuTempRow.value, 1) : null;
+      const pcGpuHotspotC = pcUp && pcGpuHotspotRow ? round(pcGpuHotspotRow.value, 1) : null;
+      const pcGpu =
+        pcUp && (pcGpuName || pcGpuTempC != null || pcGpuLoadRow || pcGpuPowerW != null)
+          ? {
+              name: shortenGpuName(pcGpuName || 'GPU'),
+              fullName: pcGpuName || 'GPU',
+              loadPct: pcGpuLoadRow ? round(pcGpuLoadRow.value, 0) : null,
+              tempC: pcGpuTempC,
+              hotspotC: pcGpuHotspotC,
+              tempWarn: (pcGpuHotspotC ?? pcGpuTempC) != null && (pcGpuHotspotC != null ? pcGpuHotspotC >= 90 : pcGpuTempC > thresholds.gpuTempWarn),
+              powerW: pcGpuPowerW,
+              vramUsedBytes: pcVramUsedRow ? Math.round(pcVramUsedRow.value) : null,
+              vramTotalBytes: pcVramTotalRow ? Math.round(pcVramTotalRow.value) : null,
+              vramPct: pcVramPct,
+            }
+          : null;
+
+      const pcTotalPowerW =
+        pcUp && (pcCpuPowerW != null || pcGpuPowerW != null)
+          ? round((pcCpuPowerW || 0) + (pcGpuPowerW || 0), 0)
+          : null;
+
+      const pcTemps = [];
+      if (pcCpuTempC != null) {
+        pcTemps.push({ label: 'CPU', value: pcCpuTempC, kind: 'cpu', warn: pcCpuTempC >= thresholds.cpuTempWarn });
+      }
+      if (pcGpuTempC != null) {
+        pcTemps.push({ label: 'GPU Core', value: pcGpuTempC, kind: 'gpu', warn: pcGpuTempC > thresholds.gpuTempWarn });
+      }
+      if (pcGpuHotspotC != null) {
+        pcTemps.push({ label: 'GPU Hotspot', value: pcGpuHotspotC, kind: 'gpu', warn: pcGpuHotspotC >= 90 });
+      }
+
       return {
         ...h,
         metrics,
         status: pcUp ? 'up' : 'off',
         uptimeSec: pcUp && winUptimeRows[0] ? round(numVal(winUptimeRows[0]), 0) : null,
-        cpuPct: pcUp && winCpuRows[0] ? round(numVal(winCpuRows[0]), 1) : null,
+        cpuPct: pcCpuPct,
         cpuCores: null,
         load: null,
         ram: pcRam,
         disks: pcUp ? buildDisks(pHost, winDiskSizeRows, winDiskFreeRows, thresholds) : [],
-        cpuTempC: null,
-        temperatures: [],
+        cpuTempC: pcCpuTempC,
+        cpuPowerW: pcCpuPowerW,
+        totalPowerW: pcTotalPowerW,
+        pcGpu,
+        temperatures: pcTemps,
         net: pcUp
           ? {
               rxBps: winNetRxRows[0] ? round(numVal(winNetRxRows[0]), 0) : null,
@@ -842,7 +940,7 @@ function buildRangeQuerySpecs() {
         cpu: {
           label: `${labelName} · CPU-Auslastung`,
           unit: '%',
-          query: `100 - (avg(rate(windows_cpu_time_total{mode="idle",host="${pHost}"}[2m])) * 100)`,
+          query: `max(ohm_cpu_load_percent{host="${pHost}",sensor="CPU Total"}) or (100 - (avg(rate(windows_cpu_time_seconds_total{mode="idle",host="${pHost}"}[2m])) * 100)) or (100 - (avg(rate(windows_cpu_time_total{mode="idle",host="${pHost}"}[2m])) * 100))`,
           singleSeriesName: 'CPU',
         },
         ram: {
@@ -850,6 +948,34 @@ function buildRangeQuerySpecs() {
           unit: '%',
           query: `(1 - ((windows_memory_available_bytes{host="${pHost}"} or windows_os_physical_memory_free_bytes{host="${pHost}"}) / (windows_memory_physical_total_bytes{host="${pHost}"} or windows_cs_physical_memory_bytes{host="${pHost}"}))) * 100`,
           singleSeriesName: 'RAM',
+        },
+        temp: {
+          label: `${labelName} · CPU-Temperatur`,
+          unit: '°C',
+          query: `max(ohm_cpu_celsius{host="${pHost}",sensor=~"Core \\\\(Tctl/Tdie\\\\)|CPU Package|Package"}) or max(ohm_cpu_celsius{host="${pHost}"})`,
+          singleSeriesName: 'CPU',
+        },
+        gpu_temp: {
+          label: `${labelName} · GPU-Temperatur`,
+          unit: '°C',
+          multi: [
+            { key: 'core', name: 'GPU Core', color: 'acc2', query: `max({__name__=~"ohm_gpu(nvidia|amd|intel)_celsius",host="${pHost}",sensor=~"GPU Core|GPU Temperature"})` },
+            { key: 'hotspot', name: 'GPU Hotspot', color: 'warn', query: `max({__name__=~"ohm_gpu(nvidia|amd|intel)_celsius",host="${pHost}",sensor=~"GPU Hot Spot|.*Hot Spot.*"})` },
+          ],
+        },
+        gpu_util: {
+          label: `${labelName} · GPU-Auslastung`,
+          unit: '%',
+          query: `max({__name__=~"ohm_gpu(nvidia|amd|intel)_load_percent",host="${pHost}",sensor="GPU Core"}) or max({__name__=~"ohm_gpu(nvidia|amd|intel)_load_percent",host="${pHost}",sensor="D3D 3D"})`,
+          singleSeriesName: 'GPU',
+        },
+        power: {
+          label: `${labelName} · Leistung`,
+          unit: 'W',
+          multi: [
+            { key: 'gpu', name: 'GPU', color: 'acc2', query: `max({__name__=~"ohm_gpu(nvidia|amd|intel)_watts",host="${pHost}",sensor=~"GPU Package|GPU Total|.*Package.*"})` },
+            { key: 'cpu', name: 'CPU', color: 'acc', query: `max(ohm_cpu_watts{host="${pHost}",sensor=~"Package|CPU Package"})` },
+          ],
         },
       };
       continue;

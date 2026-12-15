@@ -27,6 +27,17 @@ export function useSiteConfig() {
       ops: { logSources: [] },
       ai: { agents: [], webTools: [], pcLauncher: { enabled: false, tools: [] } },
       lab: { thresholds: { gpuTempWarn: 80, cpuTempWarn: 85, diskPctWarn: 90 }, hosts: [] },
+      pc: {
+        name: 'Desktop-PC',
+        thresholds: {
+          cpuTempWarn: 85,
+          cpuTempCrit: 92,
+          gpuHotspotWarn: 90,
+          gpuHotspotCrit: 100,
+          ssdTempWarn: 65,
+          diskFreePctWarn: 10,
+        },
+      },
     };
   }
   return ctx;

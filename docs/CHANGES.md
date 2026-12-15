@@ -1,5 +1,12 @@
 # UI Changes Log
 
+## 2026-12-14 · PC-Telemetrie (`/pc`, `/lab`, `/`)
+
+Neue Hardware-Telemetrie für die Windows-Workstation auf Basis von `windows_exporter` (:9182) und `OhmGraphite` / LibreHardwareMonitor (:4445) über Prometheus. Details in [`PC-TELEMETRY.md`](PC-TELEMETRY.md).
+- **Neu:** `src/lib/pcTelemetry.js`, `GET /api/pc` (10 s Cache, Offline-Zustand „PC aus, zuletzt gesehen vor …“ über `max_over_time`), `GET /api/pc/history?range=1h|6h|24h|7d` (15 s Cache)
+- **Neu:** Seite `/pc` in `SystemSubnav` neben Lab mit Kopfzeile (Status, Uptime, Gesamtleistung CPU+GPU), 6 Kacheln (CPU inkl. einklappbarer Kerne-Ansicht, GPU, RAM inkl. DIMM-Temps, Speicher inkl. SSD-Temp/Life + Windows-Laufwerke, aktive Netzwerkadapter, Lüfter > 0 RPM), Verlaufs-Charts (`1h`/`6h`/`24h`/`7d`) und Auto-Refresh alle 10 s bei sichtbarem Tab
+- **Geändert:** `/lab` PC-Karte zeigt CPU-Temp, GPU-Last/Temp, Gesamt-Watt und verlinkt auf `/pc`; Startseite (`/`) zeigt kompakte PC-Zeile nur wenn der PC online ist; `/docs` ergänzt den Abschnitt „PC-Telemetrie“; `config/site.example.json` erhält den Block `pc` (`name`, `promHost`, `thresholds`)
+
 ## 2026-12-14 · Kontextmenü: Rechtsklick, lange drücken oder ⋯
 
 Projekte und Todos ließen sich am Handy kaum bearbeiten, ein Kontextmenü fehlte. Jetzt hat jeder Eintrag mit Aktionen ein Menü

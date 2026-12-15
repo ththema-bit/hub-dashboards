@@ -142,6 +142,29 @@ GET /svc?id=<id>
 Ausgeführt wird auf dem Host (`cockpit-svc.path`), nur Dienste aus der root-Allowlist.
 `GET /hub` liefert pro Kachel zusätzlich `ctl: { key, actions } | null`.
 
+## PC-Telemetrie (Prometheus: windows_exporter + OhmGraphite)
+```
+GET /api/pc            (?refresh=1 umgeht den 10-s-Cache)
+→ { fetchedAt, cached, name, promHost, online, status: "up" | "off",
+    exporters: { windows, hw }, uptimeSec, lastSeenTs, lastSeenAt, lastSeenAgoSec,
+    totalPowerW, thresholds, warnings: [{ key, level, kind, label, value, threshold, text }],
+    cpu: { name, loadPct, tempC, ccdTempC, tempLevel, powerW, clockMhz, effectiveClockMhz, coreCount, cores: [...] },
+    gpu: { name, shortName, loadPct, d3d3dPct, memLoadPct, videoEnginePct, tempC, hotspotC, hotspotLevel, memJunctionC, powerW, vramUsedBytes, vramTotalBytes, vramPct, fans: [...] },
+    ram: { usedBytes, availBytes, totalBytes, usedPct, dimms: [...] },
+    storage: { drives: [...], volumes: [...] },
+    network: { rxBytesPerSec, txBytesPerSec, rxBps, txBps, adapters: [...] },
+    fans: { board: [...], gpu: [...], all: [...], boardTemps: [...] } }
+→ 200 mit online: false, status: "off", lastSeenAgoSec wenn der PC aus ist (kein Fehler)
+→ 502 { error } wenn Prometheus nicht erreichbar ist
+
+GET /api/pc/history?range=1h|6h|24h|7d     (?refresh=1 umgeht den 15-s-Cache)
+→ { fetchedAt, cached, name, promHost, range, step, thresholds,
+    points: [{ ts, cpuTemp, gpuTemp, gpuHotspot, cpuPower, gpuPower, totalPower, cpuLoad, gpuLoad, vramPct, vramUsedGb }],
+    charts: { temps, power, load } }
+→ 400 { error, allowedRanges } bei ungültigem range
+```
+Details in [`docs/PC-TELEMETRY.md`](PC-TELEMETRY.md).
+
 ## Data Types
 - **status (todos):** `pending` | `in_progress` | `done` | `archived`
 - **priority (todos):** `low` | `medium` | `high` | `urgent`

@@ -11,6 +11,7 @@ A self-hosted homelab dashboard built with Next.js (App Router) and SQLite. It b
 - **Transcripts / Heard (`/heard`)**: Full-text search (SQLite FTS5) and daily digest viewer for voice transcripts pushed via HTTP API, plus Markdown export.
 - **Services Hub (`/hub`)**: Public tunnel/DNS endpoints alongside LAN service groups with live reachability checks, instant keyboard search (`/`), status filters, and optional allowlisted start/restart controls.
 - **Lab Monitoring (`/lab`)**: Live metrics and 1h / 24h / 7d history charts powered by Prometheus — Linux nodes, NVIDIA GPUs (utilization, VRAM, temperature, power, fan), OpenWrt routers (multi-WAN throughput, per-subnet traffic, NAT top talkers, DNS/Adblock metrics), and Windows workstations.
+- **PC Telemetry (`/pc`)**: Detailed Windows workstation hardware telemetry from `windows_exporter` + `OhmGraphite` (LibreHardwareMonitor) via Prometheus — CPU load/temps/watts/clocks & collapsible per-core bars, GPU load/core/hotspot/VRAM/watts/fans, RAM & DIMM temps, SSD temps/life/free space, active NICs, active fans, threshold warnings, and 1h / 6h / 24h / 7d history charts. See [`docs/PC-TELEMETRY.md`](docs/PC-TELEMETRY.md).
 - **AI Control Center (`/ai`)**: Agent cards with quick links to chat, sessions, and cron views, model status badges, Vibe Kanban tile + GPU switcher, web AI tools, and optional desktop URI launchers.
 - **Embedded Documentation (`/docs`)**: Full-height iframe view for your MkDocs or Markdown documentation site with search shortcut hints and a one-click external tab button.
 - **System Operations (`/server`, `/logs`, `/reminders`, `/usage`)**: Host-collected service checks, storage and backup panels, searchable session logs, reminders, and Hub UI usage analytics with Prometheus metrics exposition (`/api/usage/metrics`).
@@ -28,6 +29,7 @@ A self-hosted homelab dashboard built with Next.js (App Router) and SQLite. It b
 | `/ai` | AI Center | Agent shortcuts, GPU workload switcher, web tools, and optional desktop launchers |
 | `/docs` | Docs | Embedded documentation library (MkDocs / static docs) over full viewport height |
 | `/lab` | Lab | Live Prometheus metrics, sparklines, multi-series charts, and scrape targets |
+| `/pc` | PC | Live Windows workstation hardware telemetry (CPU, GPU, RAM, SSDs, network, fans) and history charts |
 | `/server` | Server | Service status checks, GPU overview, cron health, storage, and backup status |
 | `/logs` | Logs | Searchable session logs with tags and source filters |
 | `/reminders` | Reminders | Scheduled and overdue reminders |
@@ -101,12 +103,14 @@ Configuration is loaded by [`src/lib/siteConfig.js`](src/lib/siteConfig.js) from
 | `ops` | Labels for host status, GPU switcher descriptions, and `logSources` |
 | `ai` | `agents` list, optional `agentsNote`, `webTools` cards (each supports an optional free-text `note`), and optional `pcLauncher` desktop URI entries |
 | `lab` | Warning `thresholds`, Prometheus `hosts` (`linux`, `gpu_server`, `router`, `windows`), `router` WAN/subnet interfaces and NAT source regex, and `knownIpNames` lookup table |
+| `pc` | Desktop PC telemetry `name`, `promHost`, optional `promJob` / `hwJob`, and warning/critical `thresholds` (`cpuTempWarn`/`Crit`, `gpuHotspotWarn`/`Crit`, `ssdTempWarn`, `diskFreePctWarn`) |
 
 ## API & Integration Docs
 
 - [`docs/API-CONTRACT.md`](docs/API-CONTRACT.md) — Core REST API endpoints
 - [`docs/HEARD-API.md`](docs/HEARD-API.md) — Transcripts (`HeardDay`) ingestion and search API
 - [`docs/CONTEXT-MENU.md`](docs/CONTEXT-MENU.md) — Kontextmenü (Rechtsklick, lange drücken, ⋯) and the `ItemMenu` component
+- [`docs/PC-TELEMETRY.md`](docs/PC-TELEMETRY.md) — PC telemetry setup (OhmGraphite on Windows, Prometheus jobs, thresholds, API)
 
 ## License
 

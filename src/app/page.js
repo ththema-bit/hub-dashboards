@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   RefreshCw, Search, MessageSquare, Code2, Play, Bot, Download, MapPin, Globe, Activity, BookMarked, Server, FolderOpen, Terminal, Target,
-  CheckSquare, RotateCcw, Sparkles,
+  CheckSquare, RotateCcw, Sparkles, Monitor,
 } from 'lucide-react';
 import { LoadingState, ErrorState } from '@/components/States';
 import { useOps, CronHealth, KanbanTile, Gpu2Switch } from '@/components/OpsPanels';
@@ -167,6 +167,12 @@ export default function Home() {
   const labLed = labSum
     ? (labSum.devicesUp === 0 ? 'down' : labSum.warningCount > 0 ? 'warn' : 'up')
     : (labError ? 'down' : '');
+  const pcDev = (lab?.devices || []).find((d) => d.type === 'windows') || null;
+  const pcOnline = pcDev?.status === 'up';
+  const pcWarn =
+    pcOnline &&
+    ((pcDev.cpuTempC != null && pcDev.cpuTempC >= (site.pc?.thresholds?.cpuTempWarn ?? 85)) ||
+      Boolean(pcDev.pcGpu?.tempWarn));
 
   const greetText = now ? greeting(now.getHours()) : 'Hallo';
 
@@ -555,6 +561,46 @@ export default function Home() {
           </span>
           <span className="text-[var(--acc)] text-[13px] font-medium shrink-0">Lab öffnen →</span>
         </Link>
+
+        {/* Kompakte PC-Zeile (nur wenn PC online) */}
+        {pcOnline && (
+          <Link
+            href="/pc"
+            data-track="home-pc-link"
+            className="lx-block mb-3 flex flex-wrap items-center justify-between gap-2 text-[14px] text-[var(--txt2)] hover:text-[var(--txt)]"
+            data-st={pcWarn ? 'warn' : 'up'}
+          >
+            <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+              <Monitor size={15} strokeWidth={1.6} className="text-[var(--dim)] shrink-0" aria-hidden="true" />
+              <span className={`lx-led ${pcWarn ? 'warn' : 'up'}`} aria-hidden="true" />
+              <span className="text-[var(--txt)] font-medium">{pcDev.name || site.pc?.name || 'PC'}</span>
+              <span className="text-[var(--up)]">online</span>
+              {pcDev.cpuTempC != null && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className={pcDev.cpuTempC >= (site.pc?.thresholds?.cpuTempWarn ?? 85) ? 'text-[var(--warn)]' : ''}>
+                    CPU <span className="lx-num">{Math.round(pcDev.cpuTempC)} °C</span>
+                  </span>
+                </>
+              )}
+              {pcDev.pcGpu?.tempC != null && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className={pcDev.pcGpu.tempWarn ? 'text-[var(--warn)]' : ''}>
+                    GPU <span className="lx-num">{Math.round(pcDev.pcGpu.tempC)} °C</span>
+                  </span>
+                </>
+              )}
+              {pcDev.totalPowerW != null && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="lx-num text-[var(--txt)]">{pcDev.totalPowerW} W</span>
+                </>
+              )}
+            </span>
+            <span className="text-[var(--acc)] text-[13px] font-medium shrink-0">PC öffnen →</span>
+          </Link>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.3fr] gap-3">
           <div className="lx-block" data-st={gpus.length ? 'up' : undefined}>

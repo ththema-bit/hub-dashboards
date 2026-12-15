@@ -276,5 +276,19 @@
       "198.51.100.10": "Desktop-PC",
       "192.0.2.1": "Router"
     }
+  },
+  "pc": {
+    "name": "Desktop-PC",
+    "promHost": "desktop-pc",
+    "promJob": "desktop_pc",
+    "hwJob": "desktop_pc_hw",
+    "thresholds": {
+      "cpuTempWarn": 85,
+      "cpuTempCrit": 92,
+      "gpuHotspotWarn": 90,
+      "gpuHotspotCrit": 100,
+      "ssdTempWarn": 65,
+      "diskFreePctWarn": 10
+    }
   }
 }

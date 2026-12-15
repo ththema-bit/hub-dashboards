@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   AlertTriangle,
   Cpu,
@@ -11,6 +12,7 @@ import {
   Server,
   Thermometer,
   Shield,
+  Zap,
 } from 'lucide-react';
 import { LoadingState, ErrorState } from '@/components/States';
 import { SystemSubnav } from '@/components/SystemSubnav';
@@ -91,6 +93,7 @@ function hasDeviceWarning(d, thresholds) {
   if (d.cpuTempC != null && d.cpuTempC > cpuWarn) return true;
   if ((d.disks || []).some((dk) => dk.warn)) return true;
   if ((d.gpus || []).some((g) => g.tempWarn)) return true;
+  if (d.pcGpu?.tempWarn) return true;
   return false;
 }
 
@@ -101,6 +104,7 @@ function DeviceCard({ device, thresholds, onSelectChart }) {
   const cardState = warn ? 'warn' : st.cardState;
   const isRouter = device.type === 'router';
   const isGpuServer = device.type === 'gpu_server';
+  const isWindowsPc = device.type === 'windows';
 
   const maxTalkerBytes = Math.max(...(device.topTalkers || []).map((t) => t.bytes), 1);
   const endpointStr = device.ips?.[0]
@@ -114,7 +118,15 @@ function DeviceCard({ device, thresholds, onSelectChart }) {
         <div className="min-w-0">
           <div className="flex items-center gap-2.5 flex-wrap">
             <Icon size={18} strokeWidth={1.6} className="text-[var(--txt2)] shrink-0" aria-hidden="true" />
-            <h3 className="truncate">{device.name}</h3>
+            <h3 className="truncate">
+              {isWindowsPc ? (
+                <Link href="/pc" data-track="lab-pc-link" className="hover:text-[var(--acc)] transition-colors">
+                  {device.name}
+                </Link>
+              ) : (
+                device.name
+              )}
+            </h3>
             <span className={`lx-tag ${st.tag}`}>
               <span className={`lx-led ${st.led}`} aria-hidden="true" />
               <span>{st.label}</span>
@@ -124,6 +136,11 @@ function DeviceCard({ device, thresholds, onSelectChart }) {
                 <AlertTriangle size={11} strokeWidth={1.8} aria-hidden="true" />
                 <span>Schwelle</span>
               </span>
+            )}
+            {isWindowsPc && (
+              <Link href="/pc" data-track="lab-pc-link" className="lx-link text-[12px]">
+                PC-Telemetrie →
+              </Link>
             )}
           </div>
           <span className="lx-meta mt-1">
@@ -247,6 +264,45 @@ function DeviceCard({ device, thresholds, onSelectChart }) {
               )}
             </div>
           </div>
+
+          {/* Windows PC: CPU-Temp, GPU-Last/Temp, Gesamt-Watt + Link zu /pc */}
+          {isWindowsPc && (device.cpuTempC != null || device.pcGpu || device.totalPowerW != null) && (
+            <div className="pt-3 border-t border-[var(--line)]">
+              <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 text-[13px] text-[var(--dim)]">
+                  <Zap size={14} strokeWidth={1.6} aria-hidden="true" />
+                  <span>Hardware-Telemetrie</span>
+                </span>
+                <Link href="/pc" data-track="lab-pc-link" className="lx-link text-[12px]">
+                  Alle Sensoren auf /pc →
+                </Link>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-[13px]">
+                <div>
+                  <span className="lx-meta">CPU-Temp</span>
+                  <div className={`lx-num text-[16px] font-medium ${device.cpuTempC != null && device.cpuTempC >= (thresholds?.cpuTempWarn ?? 85) ? 'text-[var(--warn)]' : 'text-[var(--txt)]'}`}>
+                    {device.cpuTempC != null ? `${device.cpuTempC.toFixed(1).replace('.', ',')} °C` : '–'}
+                  </div>
+                </div>
+                <div>
+                  <span className="lx-meta truncate" title={device.pcGpu?.fullName || 'GPU'}>
+                    {device.pcGpu?.name ? `GPU · ${device.pcGpu.name}` : 'GPU'}
+                  </span>
+                  <div className={`lx-num text-[16px] font-medium ${device.pcGpu?.tempWarn ? 'text-[var(--warn)]' : 'text-[var(--txt)]'}`}>
+                    {device.pcGpu
+                      ? `${device.pcGpu.loadPct != null ? `${device.pcGpu.loadPct}%` : '–'} · ${device.pcGpu.tempC != null ? `${Math.round(device.pcGpu.tempC)} °C` : '–'}`
+                      : '–'}
+                  </div>
+                </div>
+                <div>
+                  <span className="lx-meta">Gesamt-Watt</span>
+                  <div className="lx-num text-[16px] font-medium text-[var(--txt)]">
+                    {device.totalPowerW != null ? `${device.totalPowerW} W` : '–'}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Temperaturen */}
           {device.temperatures && device.temperatures.length > 0 && (

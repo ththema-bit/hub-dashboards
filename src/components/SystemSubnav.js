@@ -1,10 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Server, Activity, BookOpen, Bell, BarChart3 } from 'lucide-react';
+import { Server, Activity, Monitor, BookOpen, Bell, BarChart3 } from 'lucide-react';
 
 const SYSTEM_TABS = [
   { href: '/lab', label: 'Lab', icon: Activity, track: 'subnav-lab' },
+  { href: '/pc', label: 'PC', icon: Monitor, track: 'subnav-pc' },
   { href: '/usage', label: 'Nutzung', icon: BarChart3, track: 'subnav-usage' },
   { href: '/server', label: 'Server', icon: Server, track: 'subnav-server' },
   { href: '/logs', label: 'Logs', icon: BookOpen, track: 'subnav-logs' },
