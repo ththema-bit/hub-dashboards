@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BookMarked, ExternalLink, Monitor, Search, Wrench } from 'lucide-react';
+import { BookMarked, ExternalLink, FileText, Monitor, Search, Wrench } from 'lucide-react';
 import { useSiteConfig } from '@/components/SiteConfigProvider';
 
 function PcTelemetryDocSection({ thresholds }) {
@@ -112,6 +112,83 @@ function PcTelemetryDocSection({ thresholds }) {
   );
 }
 
+function ReportsDocSection() {
+  return (
+    <section id="reports" className="lx-panel acc mt-6" aria-label="Reports Dokumentation">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <div>
+          <span className="lx-label acc mb-1">Hub-Dokumentation</span>
+          <h2>Reports: JSON-Feed, Export-Skript, Lesestatus &amp; API</h2>
+        </div>
+        <Link href="/reports" className="lx-link">
+          Zu den Reports (/reports) →
+        </Link>
+      </div>
+
+      <p className="text-[14px] text-[var(--txt2)] max-w-3xl mb-5">
+        Die Seite <code className="text-[var(--txt)]">/reports</code> bündelt Markdown-Reports von Agents über{' '}
+        <code className="text-[var(--txt)]">{'${HUB_BASE}/reports.json'}</code> (60 s Cache), speichert den
+        Lesestatus lokal in SQLite (<code className="text-[var(--txt)]">report_reads</code>) und zeigt auf der
+        Startseite eine kompakte Hinweiszeile, solange ungelesene Reports vorhanden sind.
+      </p>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-5">
+        <div className="bg-[var(--n1)] border border-[var(--line)] p-4">
+          <span className="lx-label mb-2">1. Export-Skript &amp; Cron</span>
+          <ol className="text-[13px] text-[var(--txt2)] space-y-1.5 pl-4 list-decimal mb-3">
+            <li>Liest konfigurierte Markdown-Quellen read-only und filtert Secret-Zeilen (<code className="text-[var(--txt)]">[entfernt]</code>).</li>
+            <li>Extrahiert stabile SHA-1-ID, Titel (<code className="text-[var(--txt)]"># </code>), Datum (<code className="text-[var(--txt)]">JJJJ-MM-TT</code>), Kurzfassung und Markdown (max. 200 KB).</li>
+            <li>Schreibt atomar (Temp + Rename) nach <code className="text-[var(--txt)]">/var/www/home/reports.json</code>, neueste zuerst.</li>
+          </ol>
+          <pre className="lx-num text-[12px] text-[var(--txt2)] m-0 overflow-x-auto leading-relaxed">{`*/10 * * * * /usr/bin/python3 /opt/hub-reports/export_reports.py \\
+  /var/www/home/reports.json >> /var/log/reports_export.log 2>&1`}</pre>
+        </div>
+
+        <div className="bg-[var(--n1)] border border-[var(--line)] p-4">
+          <span className="lx-label mb-2">2. Hub-API &amp; Lesestatus</span>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-[13px]">
+              <thead>
+                <tr className="border-b border-[var(--line2)] text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--dim)]">
+                  <th className="py-1.5 pr-3 font-medium">Endpunkt</th>
+                  <th className="py-1.5 pl-2 font-medium">Funktion</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="border-b border-[var(--line)]">
+                  <td className="py-1.5 pr-3 lx-num text-[var(--txt)] whitespace-nowrap">GET /api/reports</td>
+                  <td className="py-1.5 pl-2 text-[var(--txt2)]">Liste ohne Markdown + Quellen-Zähler (60 s Cache)</td>
+                </tr>
+                <tr className="border-b border-[var(--line)]">
+                  <td className="py-1.5 pr-3 lx-num text-[var(--txt)] whitespace-nowrap">GET /api/reports/[id]</td>
+                  <td className="py-1.5 pl-2 text-[var(--txt2)]">Einzelner Report inkl. Markdown &amp; Lesestatus</td>
+                </tr>
+                <tr className="border-b border-[var(--line)]">
+                  <td className="py-1.5 pr-3 lx-num text-[var(--txt)] whitespace-nowrap">POST /api/reports/[id]/read</td>
+                  <td className="py-1.5 pl-2 text-[var(--txt2)]">Als gelesen markieren (<code className="text-[var(--txt)]">report_reads</code>)</td>
+                </tr>
+                <tr>
+                  <td className="py-1.5 pr-3 lx-num text-[var(--txt)] whitespace-nowrap">DELETE /api/reports/[id]/read</td>
+                  <td className="py-1.5 pl-2 text-[var(--txt2)]">Als ungelesen markieren</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-[var(--n1)] border border-[var(--line)] p-4">
+        <span className="lx-label mb-2">3. Feed-Schema (reports.json)</span>
+        <pre className="lx-num text-[12px] text-[var(--txt2)] m-0 overflow-x-auto leading-relaxed">{`{
+  "generated": "2026-12-15T01:00:00Z",
+  "sources": [{ "id": "upgrade-scout", "label": "Upgrade-Scout", "author": "Agent", "count": 1 }],
+  "reports": [{ "id": "…", "source": "upgrade-scout", "label": "Upgrade-Scout", "author": "Agent", "title": "…", "date": "2026-12-15", "mtime": "…", "summary": "…", "markdown": "…" }]
+}`}</pre>
+      </div>
+    </section>
+  );
+}
+
 export default function DocsPage() {
   const site = useSiteConfig();
   const docsUrl = (site.docsUrl || site.urls?.docsUrl || '').trim();
@@ -122,8 +199,11 @@ export default function DocsPage() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get('tab') === 'pc-telemetry' || window.location.hash === '#pc-telemetry') {
+    const tab = params.get('tab');
+    if (tab === 'pc-telemetry' || window.location.hash === '#pc-telemetry') {
       setView('pc-telemetry');
+    } else if (tab === 'reports' || window.location.hash === '#reports') {
+      setView('reports');
     }
   }, []);
 
@@ -164,6 +244,7 @@ export default function DocsPage() {
         </section>
 
         <PcTelemetryDocSection thresholds={site.pc?.thresholds} />
+        <ReportsDocSection />
       </div>
     );
   }
@@ -197,6 +278,16 @@ export default function DocsPage() {
             >
               <Monitor size={13} strokeWidth={1.6} aria-hidden="true" />
               <span>PC-Telemetrie</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'reports'}
+              onClick={() => setView('reports')}
+              className={`lx-chip !min-h-[30px] !px-2.5 text-[12px] ${view === 'reports' ? 'on' : ''}`}
+            >
+              <FileText size={13} strokeWidth={1.6} aria-hidden="true" />
+              <span>Reports</span>
             </button>
           </div>
           {view === 'library' && (
@@ -238,6 +329,12 @@ export default function DocsPage() {
         <div className="flex-1 min-h-0 overflow-y-auto bg-[var(--n1)]">
           <div className="lx-wrap !pt-4">
             <PcTelemetryDocSection thresholds={site.pc?.thresholds} />
+          </div>
+        </div>
+      ) : view === 'reports' ? (
+        <div className="flex-1 min-h-0 overflow-y-auto bg-[var(--n1)]">
+          <div className="lx-wrap !pt-4">
+            <ReportsDocSection />
           </div>
         </div>
       ) : (

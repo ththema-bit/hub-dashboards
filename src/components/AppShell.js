@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  Home, FolderOpen, Calendar, Mic, LayoutGrid, Bot, Server, Activity, Monitor, BookOpen, BookMarked, Bell, MoreHorizontal, ExternalLink, BarChart3, Target, Compass, Sparkles,
+  Home, FolderOpen, Calendar, Mic, FileText, LayoutGrid, Bot, Server, Activity, Monitor, BookOpen, BookMarked, Bell, MoreHorizontal, ExternalLink, BarChart3, Target, Compass, Sparkles,
 } from 'lucide-react';
 import { PhIcon } from '@/components/PhosphorIcons';
 import { UsageTracker } from '@/components/UsageTracker';
@@ -20,6 +20,7 @@ function buildDesktopNav(site) {
     { href: '/goals', label: 'Ziele', icon: Target, track: 'nav-goals', match: p => p.startsWith('/goals') },
     { href: '/calendar', label: 'Kalender', icon: Calendar, track: 'nav-calendar', match: p => p.startsWith('/calendar') },
     { href: '/heard', label: 'Mitschriften', icon: Mic, track: 'nav-heard', match: p => p.startsWith('/heard') },
+    { href: '/reports', label: 'Reports', icon: FileText, track: 'nav-reports', match: p => p.startsWith('/reports') },
     { href: '/me', label: 'Ich', icon: Compass, track: 'nav-me', match: p => p.startsWith('/me') },
     { href: '/hub', label: 'Dienste', icon: LayoutGrid, track: 'nav-hub', match: p => p.startsWith('/hub') },
     { href: '/ai', label: 'KI', icon: Bot, track: 'nav-ai', match: p => p.startsWith('/ai') },
@@ -39,6 +40,7 @@ function buildMoreItems(site) {
   const assistantName = site.assistant?.name || 'Assistant';
   return [
     { href: '/assistant', label: assistantName, meta: 'Assistent im Vollbild', icon: Sparkles, track: 'nav-assistant' },
+    { href: '/reports', label: 'Reports', meta: 'Agent-Reports & Vorschläge', icon: FileText, track: 'nav-reports' },
     { href: '/goals', label: 'Ziele', meta: 'Woche, Monat, Jahr & Leben', icon: Target, track: 'nav-goals' },
     { href: '/me', label: 'Ich', meta: 'Orte, Top-Apps, Domains & Sync', icon: Compass, track: 'nav-me' },
     { href: '/hub', label: 'Dienste', meta: site.nav?.hubMeta || 'Öffentliche & LAN-Dienste', icon: LayoutGrid, track: 'nav-hub' },

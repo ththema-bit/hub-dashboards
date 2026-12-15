@@ -40,6 +40,9 @@ const DEFAULTS = {
     file: 'vk.json',
     needsInputLabel: 'Wartet auf dich',
   },
+  reports: {
+    file: 'reports.json',
+  },
   hub: {
     netmap: {},
     footerHostLabel: 'Hub-Host',
@@ -173,6 +176,9 @@ function normalizeConfig(raw) {
     url: String(merged.kanban?.url || '').trim().replace(/\/+$/, ''),
     file: String(merged.kanban?.file || 'vk.json').trim().replace(/^\/+/, '') || 'vk.json',
     needsInputLabel: String(merged.kanban?.needsInputLabel || 'Wartet auf dich').trim() || 'Wartet auf dich',
+  };
+  merged.reports = {
+    file: String(merged.reports?.file || 'reports.json').trim().replace(/^\/+/, '') || 'reports.json',
   };
   merged.assistant = {
     name: String(merged.assistant?.name || 'Assistant').trim() || 'Assistant',

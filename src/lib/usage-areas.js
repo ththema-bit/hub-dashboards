@@ -7,6 +7,7 @@ export const KNOWN_AREAS = [
   { area: 'nav-goals', path: '/goals', label: 'Navigation: Ziele', group: 'Navigation' },
   { area: 'nav-calendar', path: '/calendar', label: 'Navigation: Kalender', group: 'Navigation' },
   { area: 'nav-heard', path: '/heard', label: 'Navigation: Mitschriften', group: 'Navigation' },
+  { area: 'nav-reports', path: '/reports', label: 'Navigation: Reports', group: 'Navigation' },
   { area: 'nav-me', path: '/me', label: 'Navigation: Ich', group: 'Navigation' },
   { area: 'nav-assistant', path: '/assistant', label: 'Navigation: Assistent', group: 'Navigation' },
   { area: 'assistant-toggle', path: '/', label: 'Assistent: Panel umschalten', group: 'Assistent' },
@@ -35,6 +36,7 @@ export const KNOWN_AREAS = [
   { area: 'home-todo-menu', path: '/', label: 'Heute: Todo-Menü (⋯)', group: 'Heute' },
   { area: 'home-quick-ai', path: '/', label: 'Schnellzugriff: KI-Zentrale', group: 'Heute' },
   { area: 'home-docs-link', path: '/', label: 'Heute: Docs-Link', group: 'Heute' },
+  { area: 'home-reports-link', path: '/', label: 'Heute: Reports-Hinweis', group: 'Heute' },
   { area: 'home-lab-link', path: '/', label: 'Heute: Lab-Statuszeile', group: 'Heute' },
   { area: 'home-pc-link', path: '/', label: 'Heute: PC-Statuszeile', group: 'Heute' },
   { area: 'home-lyxbar-link', path: '/', label: 'Heute: Öffentliche Dienste', group: 'Heute' },
@@ -66,6 +68,12 @@ export const KNOWN_AREAS = [
   { area: 'heard-day-select', path: '/heard', label: 'Mitschriften: Tag wählen', group: 'Mitschriften' },
   { area: 'heard-export-md', path: '/heard', label: 'Mitschriften: Markdown-Export', group: 'Mitschriften' },
   { area: 'heard-digest-toggle', path: '/heard', label: 'Mitschriften: Abschnitt aufklappen', group: 'Mitschriften' },
+
+  // Reports (/reports)
+  { area: 'reports-refresh', path: '/reports', label: 'Reports: Aktualisieren', group: 'Reports' },
+  { area: 'reports-filter-source', path: '/reports', label: 'Reports: Quelle filtern', group: 'Reports' },
+  { area: 'reports-filter-unread', path: '/reports', label: 'Reports: Nur ungelesene', group: 'Reports' },
+  { area: 'reports-menu', path: '/reports', label: 'Reports: Eintrag-Menü (⋯)', group: 'Reports' },
 
   // Dienste (/hub)
   { area: 'hub-refresh', path: '/hub', label: 'Dienste: Aktualisieren', group: 'Dienste' },

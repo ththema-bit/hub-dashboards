@@ -303,6 +303,15 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_goals_status ON goals(status);
 `);
 
+// === REPORT READS ===
+db.exec(`
+  CREATE TABLE IF NOT EXISTS report_reads (
+    report_id TEXT PRIMARY KEY,
+    read_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_report_reads_read_at ON report_reads(read_at);
+`);
+
 // Additive Spalten (nur wenn sie fehlen, nie destruktiv) - gleiche Liste wie in connection.js
 [['projects', 'sort_order', 'INTEGER DEFAULT 0'],
  ['projects', 'link', "TEXT DEFAULT ''"]].forEach(([table, column, ddl]) => {

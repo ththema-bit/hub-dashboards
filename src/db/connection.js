@@ -244,6 +244,12 @@ const SCHEMA = `
   );
   CREATE INDEX IF NOT EXISTS idx_goals_horizon ON goals(horizon);
   CREATE INDEX IF NOT EXISTS idx_goals_status ON goals(status);
+
+  CREATE TABLE IF NOT EXISTS report_reads (
+    report_id TEXT PRIMARY KEY,
+    read_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_report_reads_read_at ON report_reads(read_at);
 `;
 
 // Additive Migrationen: nur ADD COLUMN, und nur wenn die Spalte fehlt. Bestehende Daten bleiben unberuehrt.

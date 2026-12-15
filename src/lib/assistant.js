@@ -16,6 +16,7 @@ export function defaultSessionTitle(sessionKey) {
   if (sessionKey.startsWith('hub:event:')) return `Termin ${sessionKey.slice('hub:event:'.length)}`;
   if (sessionKey.startsWith('hub:heard:')) return `Mitschrift ${sessionKey.slice('hub:heard:'.length)}`;
   if (sessionKey.startsWith('hub:goal:')) return `Ziel #${sessionKey.slice('hub:goal:'.length)}`;
+  if (sessionKey.startsWith('hub:report:')) return `Report ${sessionKey.slice('hub:report:'.length)}`;
   return sessionKey;
 }
 
@@ -177,6 +178,7 @@ export function buildAskContext(ctx) {
     event: 'Termin',
     heard: 'Mitschrift',
     goal: 'Ziel',
+    report: 'Report',
   };
   const typeLabel = typeLabelMap[type] || type;
   const sessionKey = normalizeSessionKey(`hub:${type}:${id}`);
@@ -189,11 +191,15 @@ export function buildAskContext(ctx) {
     `- Titel: ${title}`,
   ];
   if (ctx?.project) lines.push(`- Projekt: ${ctx.project}`);
+  if (ctx?.source) lines.push(`- Quelle: ${ctx.source}`);
+  if (ctx?.author) lines.push(`- Autor: ${ctx.author}`);
+  if (ctx?.date) lines.push(`- Datum: ${ctx.date}`);
   if (ctx?.status) lines.push(`- Status: ${ctx.status}`);
   if (ctx?.priority) lines.push(`- Priorität: ${ctx.priority}`);
   if (ctx?.due) lines.push(`- Fälligkeit: ${ctx.due}`);
   if (ctx?.when) lines.push(`- Zeitraum: ${ctx.when}`);
   if (ctx?.location) lines.push(`- Ort: ${ctx.location}`);
+  if (ctx?.summary) lines.push(`- Kurzfassung: ${ctx.summary}`);
   if (ctx?.description) lines.push(`- Beschreibung: ${ctx.description}`);
   if (ctx?.notes) lines.push(`- Notizen: ${ctx.notes}`);
   if (ctx?.extra) lines.push(`- Details: ${ctx.extra}`);

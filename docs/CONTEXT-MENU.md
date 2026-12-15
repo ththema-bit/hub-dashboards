@@ -22,6 +22,7 @@ Auf schmalen Bildschirmen klappen Untermenüs (Status, Priorität, Fällig, Vers
 | `/` | Offene Todos | Erledigt/Wieder öffnen, In Projekten öffnen, Assistent fragen | ja |
 | `/` und `/calendar` | Termin | Assistent fragen | nein (einzige Aktion, Ask-Button ist sichtbar) |
 | `/goals` | Ziel-Karte | Bearbeiten, Fortschritt +10 % / −10 %, Assistent fragen, Löschen | ja (ersetzt den Stift) |
+| `/reports` | Report-Zeile | Öffnen, Als gelesen/ungelesen markieren, Assistent fragen | ja |
 | `/widget` | Todo | Erledigt/Wieder öffnen | nein (Widget bleibt kompakt) |
 
 Bewusst ohne Menü: `/hub` (Kacheln sind echte Links, dort ist das Browser-Menü mit „In neuem Tab öffnen“/„Link kopieren“ nützlicher;

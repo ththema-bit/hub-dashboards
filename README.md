@@ -9,6 +9,7 @@ A self-hosted homelab dashboard built with Next.js (App Router) and SQLite. It b
 - **Context menus**: Right-click, long-press (touch) or the ⋯ button on projects, todos, goals and events opens the item's actions (status, priority, due date, move, edit, delete with confirmation). See [`docs/CONTEXT-MENU.md`](docs/CONTEXT-MENU.md).
 - **Calendar (`/calendar`)**: Read-only CalDAV JSON view (Agenda, Week, and Month views) with per-calendar color toggles and staleness indicators.
 - **Transcripts / Heard (`/heard`)**: Full-text search (SQLite FTS5) and daily digest viewer for voice transcripts pushed via HTTP API, plus Markdown export.
+- **Reports (`/reports`, `/reports/[id]`)**: Central reader for Markdown agent reports exported to `reports.json` via `HUB_BASE` — source filter chips with counts, title/summary search, unread filter, SQLite read-state tracking (`neu` badge, automatic mark-as-read on open, toggle unread), context menu actions, assistant handoff (`AskButton`), and a compact Home banner when unread reports exist. See [`docs/REPORTS.md`](docs/REPORTS.md).
 - **Services Hub (`/hub`)**: Public tunnel/DNS endpoints alongside LAN service groups with live reachability checks, instant keyboard search (`/`), status filters, and optional allowlisted start/restart controls.
 - **Lab Monitoring (`/lab`)**: Live metrics and 1h / 24h / 7d history charts powered by Prometheus — Linux nodes, NVIDIA GPUs (utilization, VRAM, temperature, power, fan), OpenWrt routers (multi-WAN throughput, per-subnet traffic, NAT top talkers, DNS/Adblock metrics), and Windows workstations.
 - **PC Telemetry (`/pc`)**: Detailed Windows workstation hardware telemetry from `windows_exporter` + `OhmGraphite` (LibreHardwareMonitor) via Prometheus — CPU load/temps/watts/clocks & collapsible per-core bars, GPU load/core/hotspot/VRAM/watts/fans, RAM & DIMM temps, SSD temps/life/free space, active NICs, active fans, threshold warnings, and 1h / 6h / 24h / 7d history charts. See [`docs/PC-TELEMETRY.md`](docs/PC-TELEMETRY.md).
@@ -25,6 +26,7 @@ A self-hosted homelab dashboard built with Next.js (App Router) and SQLite. It b
 | `/widget` | Widget | Frameless compact project/todo view (`?compact=1` for project rows only) |
 | `/calendar` | Calendar | Agenda, week, and month views from a CalDAV JSON export |
 | `/heard` | Transcripts | Daily transcripts, summaries, FTS5 full-text search, and Markdown export |
+| `/reports` | Reports | Agent Markdown reports with source filters, search, read tracking, and assistant handoff |
 | `/hub` | Services | Public endpoints and LAN services with status indicators and optional start/restart actions |
 | `/ai` | AI Center | Agent shortcuts, GPU workload switcher, web tools, and optional desktop launchers |
 | `/docs` | Docs | Embedded documentation library (MkDocs / static docs) over full viewport height |
@@ -85,7 +87,7 @@ Configuration is loaded by [`src/lib/siteConfig.js`](src/lib/siteConfig.js) from
 |---|---|---|
 | `SITE_CONFIG` | `./config/site.json` | Path to the JSON configuration file |
 | `DASHBOARD_DB` | `./data/dashboard.db` | Path to the SQLite database file |
-| `HUB_BASE` | `urls.hubBase` from config | Override base URL for `services.json`, `status.json`, `calendar.json`, and the public status JSON |
+| `HUB_BASE` | `urls.hubBase` from config | Override base URL for `services.json`, `status.json`, `calendar.json`, `reports.json`, and the public status JSON |
 | `PROMETHEUS_URL` | `urls.prometheusUrl` from config | Override Prometheus base URL for `/api/lab`, `/api/lab/range`, and `/api/usage/summary` |
 | `HEARD_TOKEN` | _(empty)_ | Optional Bearer token required for `PUT /api/heard/days/{day}` |
 
@@ -97,6 +99,7 @@ Configuration is loaded by [`src/lib/siteConfig.js`](src/lib/siteConfig.js) from
 | `docsUrl` | URL embedded on `/docs` (for example an MkDocs server). Leave empty to display setup instructions |
 | `urls` | `hubBase`, `prometheusUrl`, `externalHubUrl` / `externalHubLabel`, `agentDashboardUrl`, `publicDomainLabel`, `publicStatusFile`, `calendarSubtitle` |
 | `kanban` | Vibe Kanban tile: display `name`, board `url` ("Board öffnen" link), export `file` below `hubBase` (default `vk.json`), and the `needsInputLabel` for tasks in review |
+| `reports` | Reports feed filename below `hubBase` (default `reports.json`) |
 | `hub` | Optional `netmap` (IP rewrite map for LAN links) and `footerHostLabel` |
 | `nav` | Subtitle metadata and labels for navigation items (`hubMeta`, `aiMeta`, `docsLabel`, `docsMeta`) |
 | `home` | `quickLinks` tiles, `gpuSectionTitle`, and `serviceLabels` mapping |
@@ -111,6 +114,7 @@ Configuration is loaded by [`src/lib/siteConfig.js`](src/lib/siteConfig.js) from
 - [`docs/HEARD-API.md`](docs/HEARD-API.md) — Transcripts (`HeardDay`) ingestion and search API
 - [`docs/CONTEXT-MENU.md`](docs/CONTEXT-MENU.md) — Kontextmenü (Rechtsklick, lange drücken, ⋯) and the `ItemMenu` component
 - [`docs/PC-TELEMETRY.md`](docs/PC-TELEMETRY.md) — PC telemetry setup (OhmGraphite on Windows, Prometheus jobs, thresholds, API)
+- [`docs/REPORTS.md`](docs/REPORTS.md) — Agent Markdown reports feed (`reports.json`), read-status API, and UI features
 
 ## License
 

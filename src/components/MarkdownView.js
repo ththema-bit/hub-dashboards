@@ -53,8 +53,8 @@ function renderInline(text, keyPrefix) {
   let rest = String(text || '');
   let idx = 0;
 
-  // Order matters: inline code, markdown link, bold, italic, strikethrough
-  const tokenRe = /(`[^`\n]+`)|(\[([^\]\n]+)\]\(([^)\s]+)\))|(\*\*([^*\n]+)\*\*)|(~~([^~\n]+)~~)|(\*([^*\n]+)\*)/;
+  // Order matters: inline code, markdown link, autolink <https://...>, bare https://..., bold, strikethrough, italic
+  const tokenRe = /(`[^`\n]+`)|(\[([^\]\n]+)\]\(([^)\s]+)\))|(<(https?:\/\/[^>\s]+)>)|(https?:\/\/[^\s<>()]+)|(\*\*([^*\n]+)\*\*)|(~~([^~\n]+)~~)|(\*([^*\n]+)\*)/;
 
   while (rest.length > 0) {
     const m = tokenRe.exec(rest);
@@ -67,9 +67,10 @@ function renderInline(text, keyPrefix) {
     }
 
     const k = `${keyPrefix}-${idx++}`;
+    let consumedLen = m[0].length;
     if (m[1]) {
       nodes.push(
-        <code key={k} className="px-1.5 py-0.5 bg-[var(--n1)] text-[var(--acc-text)] text-[0.88em]">
+        <code key={k} className="px-1.5 py-0.5 bg-[var(--n1)] text-[var(--acc-text)] text-[0.88em] break-words">
           {m[1].slice(1, -1)}
         </code>
       );
@@ -80,13 +81,13 @@ function renderInline(text, keyPrefix) {
       const isSafeExternal = /^https?:\/\//i.test(href);
       if (isInternal) {
         nodes.push(
-          <Link key={k} href={href} className="lx-link inline">
+          <Link key={k} href={href} className="lx-link inline break-words">
             {label}
           </Link>
         );
       } else if (isSafeExternal) {
         nodes.push(
-          <a key={k} href={href} target="_blank" rel="noopener noreferrer" className="lx-link inline">
+          <a key={k} href={href} target="_blank" rel="noopener noreferrer" className="lx-link inline break-words">
             {label}
           </a>
         );
@@ -94,14 +95,30 @@ function renderInline(text, keyPrefix) {
         nodes.push(<span key={k}>{label}</span>);
       }
     } else if (m[5]) {
-      nodes.push(<strong key={k} className="font-semibold text-[var(--txt)]">{m[6]}</strong>);
+      const href = m[6];
+      nodes.push(
+        <a key={k} href={href} target="_blank" rel="noopener noreferrer" className="lx-link inline break-all">
+          {href}
+        </a>
+      );
     } else if (m[7]) {
-      nodes.push(<del key={k} className="text-[var(--dim)]">{m[8]}</del>);
-    } else if (m[9]) {
-      nodes.push(<em key={k}>{m[10]}</em>);
+      const rawUrl = m[7];
+      const cleanedUrl = rawUrl.replace(/[.,;:!?]+$/, '');
+      consumedLen = cleanedUrl.length;
+      nodes.push(
+        <a key={k} href={cleanedUrl} target="_blank" rel="noopener noreferrer" className="lx-link inline break-all">
+          {cleanedUrl}
+        </a>
+      );
+    } else if (m[8]) {
+      nodes.push(<strong key={k} className="font-semibold text-[var(--txt)]">{m[9]}</strong>);
+    } else if (m[10]) {
+      nodes.push(<del key={k} className="text-[var(--dim)]">{m[11]}</del>);
+    } else if (m[12]) {
+      nodes.push(<em key={k}>{m[13]}</em>);
     }
 
-    rest = rest.slice(m.index + m[0].length);
+    rest = rest.slice(m.index + consumedLen);
   }
 
   return nodes;
@@ -147,10 +164,34 @@ export function MarkdownView({ content }) {
     }
 
     // Headings
-    const heading = line.match(/^(#{1,3})\s+(.+)$/);
+    const heading = line.match(/^(#{1,4})\s+(.+)$/);
     if (heading) {
       blocks.push({ type: 'heading', level: heading[1].length, text: heading[2].trim() });
       i++;
+      continue;
+    }
+
+    // Markdown table (header row + separator row)
+    if (
+      line.includes('|') &&
+      i + 1 < lines.length &&
+      /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])
+    ) {
+      const splitRow = (rowLine) =>
+        rowLine
+          .trim()
+          .replace(/^\|/, '')
+          .replace(/\|$/, '')
+          .split('|')
+          .map(c => c.trim());
+      const headers = splitRow(line);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
+        rows.push(splitRow(lines[i]));
+        i++;
+      }
+      blocks.push({ type: 'table', headers, rows });
       continue;
     }
 
@@ -194,10 +235,11 @@ export function MarkdownView({ content }) {
       lines[i].trim() &&
       !lines[i].startsWith('```') &&
       !lines[i].startsWith('>') &&
-      !/^(#{1,3})\s+/.test(lines[i]) &&
+      !/^(#{1,4})\s+/.test(lines[i]) &&
       !/^\s*[-*+]\s+/.test(lines[i]) &&
       !/^\s*\d+\.\s+/.test(lines[i]) &&
-      !/^(-{3,}|\*{3,}|_{3,})$/.test(lines[i].trim())
+      !/^(-{3,}|\*{3,}|_{3,})$/.test(lines[i].trim()) &&
+      !(lines[i].includes('|') && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1]))
     ) {
       pLines.push(lines[i]);
       i++;
@@ -206,20 +248,50 @@ export function MarkdownView({ content }) {
   }
 
   return (
-    <div className="space-y-2 text-[14px] leading-relaxed break-words">
+    <div className="space-y-2.5 text-[14px] leading-relaxed break-words min-w-0 max-w-full">
       {blocks.map((b, bi) => {
         if (b.type === 'code') {
           return <CodeBlock key={bi} lang={b.lang} code={b.code} />;
+        }
+        if (b.type === 'table') {
+          return (
+            <div key={bi} className="my-2 overflow-x-auto border border-[var(--line)] bg-[var(--n1)]">
+              <table className="w-full text-left border-collapse text-[13px]">
+                <thead>
+                  <tr className="border-b border-[var(--line2)] bg-[var(--n2)] text-[11px] font-mono uppercase tracking-[0.05em] text-[var(--dim)]">
+                    {b.headers.map((h, hi) => (
+                      <th key={hi} className="py-2 px-3 font-medium whitespace-nowrap">
+                        {renderInline(h, `th-${bi}-${hi}`)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {b.rows.map((row, ri) => (
+                    <tr key={ri} className="border-b border-[var(--line)] last:border-b-0">
+                      {b.headers.map((_, ci) => (
+                        <td key={ci} className="py-2 px-3 text-[var(--txt2)] align-top">
+                          {renderInline(row[ci] ?? '', `td-${bi}-${ri}-${ci}`)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
         }
         if (b.type === 'hr') {
           return <hr key={bi} className="border-0 border-t border-[var(--line)] my-2" />;
         }
         if (b.type === 'heading') {
           const cls = b.level === 1
-            ? 'text-[16px] font-semibold text-[var(--txt)] mt-2'
+            ? 'text-[18px] font-semibold text-[var(--txt)] mt-3'
             : b.level === 2
-              ? 'text-[15px] font-semibold text-[var(--txt)] mt-2'
-              : 'text-[14px] font-semibold text-[var(--acc-text)] mt-1.5';
+              ? 'text-[16px] font-semibold text-[var(--txt)] mt-3 pt-1'
+              : b.level === 3
+                ? 'text-[14.5px] font-semibold text-[var(--acc-text)] mt-2'
+                : 'text-[13.5px] font-semibold text-[var(--txt2)] mt-1.5';
           return <div key={bi} className={cls}>{renderInline(b.text, `h-${bi}`)}</div>;
         }
         if (b.type === 'quote') {

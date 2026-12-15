@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   RefreshCw, Search, MessageSquare, Code2, Play, Bot, Download, MapPin, Globe, Activity, BookMarked, Server, FolderOpen, Terminal, Target,
-  CheckSquare, RotateCcw, Sparkles, Monitor,
+  CheckSquare, RotateCcw, Sparkles, Monitor, FileText,
 } from 'lucide-react';
 import { LoadingState, ErrorState } from '@/components/States';
 import { useOps, CronHealth, KanbanTile, Gpu2Switch } from '@/components/OpsPanels';
@@ -56,6 +56,7 @@ export default function Home() {
   const [pubError, setPubError] = useState(null);
   const [lab, setLab] = useState(null);
   const [labError, setLabError] = useState(null);
+  const [reportsUnread, setReportsUnread] = useState(0);
   const [error, setError] = useState(null);
   const [now, setNow] = useState(null);
   const [q, setQ] = useState('');
@@ -73,7 +74,7 @@ export default function Home() {
   const load = async () => {
     setError(null);
     try {
-      const [o, t, s, c, l, lb, g] = await Promise.all([
+      const [o, t, s, c, l, lb, g, rp] = await Promise.all([
         fetch('/api/overview', { cache: 'no-store' }).then(r => r.json()),
         fetch('/api/todos?status=pending', { cache: 'no-store' }).then(r => r.json()),
         fetch('/api/server-status', { cache: 'no-store' }).then(r => r.json()).catch(() => []),
@@ -89,11 +90,15 @@ export default function Home() {
         fetch('/api/goals?status=active', { cache: 'no-store' })
           .then(r => (r.ok ? r.json() : []))
           .catch(() => []),
+        fetch('/api/reports', { cache: 'no-store' })
+          .then(r => (r.ok ? r.json() : null))
+          .catch(() => null),
       ]);
       setData(o);
       setTodos(Array.isArray(t) ? t.slice(0, 6) : []);
       setGoals(Array.isArray(g) ? g.slice(0, 4) : []);
       setStatus(Array.isArray(s) ? s : []);
+      setReportsUnread(Number(rp?.unread_count) > 0 ? Number(rp.unread_count) : 0);
       if (c.ok && !c.d.error) { setCal(c.d); setCalError(null); } else { setCalError(c.d?.error || 'nicht erreichbar'); }
       if (l.ok && !l.d.error) { setPubStatus(l.d); setPubError(null); } else { setPubError(l.d?.error || 'nicht erreichbar'); }
       if (lb.ok && !lb.d.error) { setLab(lb.d); setLabError(null); } else { setLabError(lb.d?.error || 'nicht erreichbar'); }
@@ -348,6 +353,25 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* Kompakte Reports-Zeile (nur wenn ungelesene Reports vorhanden) */}
+      {reportsUnread > 0 && (
+        <Link
+          href="/reports"
+          data-track="home-reports-link"
+          className="lx-block mt-4 flex flex-wrap items-center justify-between gap-2 text-[14px] text-[var(--txt2)] hover:text-[var(--txt)]"
+          data-st="acc"
+        >
+          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+            <FileText size={15} strokeWidth={1.6} className="text-[var(--acc)] shrink-0" aria-hidden="true" />
+            <span className="text-[var(--txt)] font-medium">
+              Reports: <span className="lx-num">{reportsUnread}</span> neu
+            </span>
+            <span className="lx-tag acc">neu</span>
+          </span>
+          <span className="text-[var(--acc)] text-[13px] font-medium shrink-0">Öffnen →</span>
+        </Link>
+      )}
 
       {/* Kompakte Ziele-Zeile */}
       <section className="lx-sec" aria-label="Aktive Ziele">

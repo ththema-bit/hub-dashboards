@@ -37,6 +37,9 @@
     "file": "vk.json",
     "needsInputLabel": "Wartet auf dich"
   },
+  "reports": {
+    "file": "reports.json"
+  },
   "hub": {
     "netmap": {},
     "footerHostLabel": "Hub-Host"
